@@ -1,26 +1,57 @@
-'use client';
+﻿'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
+import { fetchRoads, createHazardReport } from '../../lib/supabase';
 
 export default function ReportPage() {
-  const [selectedType, setSelectedType] = useState('waterlogging');
-  const [severity, setSeverity] = useState('High');
+  const router = useRouter();
+  const [roads, setRoads] = useState([]);
+  const [selectedRoadId, setSelectedRoadId] = useState('');
+  const [selectedType, setSelectedType] = useState('waterlogged');
+  const [severity, setSeverity] = useState('high');
+  const [reporterName, setReporterName] = useState('');
+  const [description, setDescription] = useState('');
+  const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
 
   const conditionOptions = [
-    { id: 'waterlogging', name: 'Waterlogging', icon: '💧', color: 'border-sky-300 bg-sky-50 text-sky-800' },
-    { id: 'roadblock', name: 'Roadblock', icon: '🚧', color: 'border-rose-300 bg-rose-50 text-rose-800' },
-    { id: 'construction', name: 'Construction', icon: '⚠️', color: 'border-amber-300 bg-amber-50 text-amber-800' },
-    { id: 'traffic', name: 'Heavy Traffic', icon: '🚗', color: 'border-purple-300 bg-purple-50 text-purple-800' },
-    { id: 'clear', name: 'Clear Road', icon: '✨', color: 'border-emerald-300 bg-emerald-50 text-emerald-800' },
+    { id: 'waterlogged', name: 'Waterlogging', icon: '💧', color: 'border-sky-400 bg-sky-50 text-sky-900 ring-2 ring-sky-200' },
+    { id: 'damaged', name: 'Roadblock / Potholes', icon: '🚧', color: 'border-rose-400 bg-rose-50 text-rose-900 ring-2 ring-rose-200' },
+    { id: 'construction', name: 'Construction', icon: '⚠️', color: 'border-amber-400 bg-amber-50 text-amber-900 ring-2 ring-amber-200' },
+    { id: 'congested', name: 'Heavy Traffic', icon: '🚗', color: 'border-purple-400 bg-purple-50 text-purple-900 ring-2 ring-purple-200' },
+    { id: 'clear', name: 'Clear Road', icon: '✨', color: 'border-emerald-400 bg-emerald-50 text-emerald-900 ring-2 ring-emerald-200' },
   ];
 
-  const handleSubmit = (e) => {
+  useEffect(() => {
+    fetchRoads().then((data) => {
+      setRoads(data);
+      if (data.length > 0) setSelectedRoadId(data[0].id);
+    });
+  }, []);
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    if (!selectedRoadId) return;
+    setSubmitting(true);
+
+    await createHazardReport({
+      road_id: selectedRoadId,
+      reporter_name: reporterName.trim() || 'Anonymous Commuter',
+      hazard_type: selectedType,
+      severity: severity.toLowerCase(),
+      description: description.trim() || 'Live commuter field report submitted via RoadSense Community Alert System.',
+      source_type: 'user_report',
+      gps_speed_kmh: 19.4,
+      vibration_index: selectedType === 'damaged' ? 7.8 : 1.6,
+      verification_status: 'pending'
+    });
+
+    setSubmitting(false);
     setSubmitted(true);
     setTimeout(() => {
-      setSubmitted(false);
-    }, 4000);
+      router.push('/dashboard');
+    }, 1800);
   };
 
   return (
@@ -29,155 +60,122 @@ export default function ReportPage() {
       <div className="text-center max-w-xl mx-auto mb-8">
         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-rose-100 text-rose-800 border border-rose-200 mb-3">
           <span className="w-2 h-2 rounded-full bg-rose-500 animate-pulse"></span>
-          Community Alert System
+          Community Alert System (Connected to Supabase)
         </div>
         <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight">
           Report a Road Condition
         </h1>
         <p className="mt-2 text-sm text-slate-600">
-          Spotted an obstruction or hazard? Help keep other drivers safe by submitting an instant report.
+          Spotted an obstruction or hazard? Help keep other drivers safe by submitting an instant live report.
         </p>
       </div>
 
-      {/* Success Notification */}
-      {submitted && (
-        <div className="mb-6 p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 flex items-center justify-between animate-fade-in">
-          <div className="flex items-center gap-3">
-            <span className="text-xl">✅</span>
-            <div>
-              <p className="text-sm font-bold">Report successfully submitted!</p>
-              <p className="text-xs text-emerald-700">
-                It will be logged into the database and broadcasted to the live map.
-              </p>
-            </div>
-          </div>
-          <button
-            onClick={() => setSubmitted(false)}
-            className="text-xs font-semibold text-emerald-700 hover:text-emerald-900"
-          >
-            Dismiss
-          </button>
+      {submitted ? (
+        <div className="p-8 rounded-2xl bg-gradient-to-r from-emerald-50 to-teal-50 border border-emerald-300 text-center space-y-3 shadow-sm">
+          <div className="text-4xl">🎉</div>
+          <h2 className="text-xl font-extrabold text-emerald-950">Report Saved to Supabase Cloud!</h2>
+          <p className="text-sm text-emerald-800">
+            Redirecting you to the Moderator Command Center to verify and update the live map...
+          </p>
         </div>
-      )}
-
-      {/* Form Card */}
-      <div className="bg-white rounded-3xl border border-slate-200/80 shadow-xs p-6 sm:p-8">
-        <form onSubmit={handleSubmit} className="space-y-6">
-          
-          {/* Step 1: Condition Type */}
+      ) : (
+        <form onSubmit={handleSubmit} className="bg-white rounded-3xl shadow-sm border border-slate-200 p-6 sm:p-8 space-y-6">
+          {/* Colorful Condition Picker Cards */}
           <div>
             <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-3">
-              1. Select Condition Type
+              1. Select Hazard Condition Type
             </label>
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
-              {conditionOptions.map((opt) => (
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+              {conditionOptions.map((item) => (
                 <button
+                  key={item.id}
                   type="button"
-                  key={opt.id}
-                  onClick={() => setSelectedType(opt.id)}
-                  className={`p-3 rounded-2xl border text-center transition-all flex flex-col items-center gap-1.5 ${
-                    selectedType === opt.id
-                      ? `${opt.color} ring-2 ring-slate-900 font-bold shadow-xs scale-102`
-                      : 'border-slate-200 hover:border-slate-300 text-slate-700 bg-slate-50/50'
-                  }`}
+                  onClick={() => setSelectedType(item.id)}
+                  className={p-4 rounded-2xl border text-center transition flex flex-col items-center gap-2 }
                 >
-                  <span className="text-2xl">{opt.icon}</span>
-                  <span className="text-xs">{opt.name}</span>
+                  <span className="text-2xl">{item.icon}</span>
+                  <span className="text-xs">{item.name}</span>
                 </button>
               ))}
             </div>
           </div>
 
-          {/* Step 2: Location Information */}
+          {/* Select Road Corridor from Supabase */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-2">
-                2. Location / Street Address
+                2. Target Road Corridor (Dhaka)
               </label>
-              <input
-                type="text"
+              <select
+                value={selectedRoadId}
+                onChange={(e) => setSelectedRoadId(e.target.value)}
+                className="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm bg-slate-50 text-slate-900 font-semibold"
                 required
-                placeholder="e.g. Ring Road, Sector 5 near Central Mall"
-                className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-hidden focus:ring-2 focus:ring-sky-500 focus:border-sky-500 bg-white"
-              />
+              >
+                {roads.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.road_code} — {r.name} ({r.area})
+                  </option>
+                ))}
+              </select>
             </div>
+
+            {/* Severity Pills */}
             <div>
               <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-2">
-                GPS Geolocation
+                3. Severity Level
               </label>
-              <button
-                type="button"
-                onClick={() => alert('GPS sensor integration will link here via browser Geolocation API!')}
-                className="w-full px-4 py-2.5 rounded-xl border border-dashed border-sky-300 bg-sky-50/60 hover:bg-sky-100/70 text-sky-800 text-sm font-semibold flex items-center justify-center gap-2 transition-colors"
-              >
-                <span>📍</span> Auto-Detect Current GPS Coordinates
-              </button>
-            </div>
-          </div>
-
-          {/* Step 3: Severity Rating */}
-          <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-2">
-              3. Hazard Severity
-            </label>
-            <div className="flex flex-wrap gap-2">
-              {['Low (Minor inconvenience)', 'Medium (Caution needed)', 'High (Significant delays)', 'Critical (Impassable)'].map((lvl) => {
-                const levelName = lvl.split(' ')[0];
-                return (
+              <div className="grid grid-cols-4 gap-2">
+                {['Low', 'Medium', 'High', 'Critical'].map((lvl) => (
                   <button
-                    type="button"
                     key={lvl}
-                    onClick={() => setSeverity(levelName)}
-                    className={`px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-all ${
-                      severity === levelName
-                        ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
-                        : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
-                    }`}
+                    type="button"
+                    onClick={() => setSeverity(lvl.toLowerCase())}
+                    className={py-3 rounded-xl text-xs font-bold border transition }
                   >
                     {lvl}
                   </button>
-                );
-              })}
+                ))}
+              </div>
             </div>
           </div>
 
-          {/* Step 4: Description */}
           <div>
             <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-2">
-              4. Additional Details & Road Landmarks
+              4. Reporter Name (Optional)
+            </label>
+            <input
+              type="text"
+              placeholder="e.g., Madiha Haider Imama / Commuter"
+              value={reporterName}
+              onChange={(e) => setReporterName(e.target.value)}
+              className="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm bg-slate-50 text-slate-900"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-2">
+              5. Incident Details & Landmark
             </label>
             <textarea
-              rows="3"
-              placeholder="Describe the hazard (e.g. water depth ~1.5 ft, right lane completely closed, ongoing pipe repair, etc.)"
-              className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-hidden focus:ring-2 focus:ring-sky-500 focus:border-sky-500 bg-white"
-            ></textarea>
+              rows={3}
+              placeholder="Describe exact lane blockage, water depth, or nearby landmark..."
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              className="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm bg-slate-50 text-slate-900"
+              required
+            />
           </div>
 
-          {/* Architecture info callout */}
-          <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100 text-xs text-slate-500 flex items-center gap-2">
-            <span>🛡️</span>
-            <span>
-              Ready for Supabase authentication & PostgreSQL table insert via server actions or Next.js Route Handlers.
-            </span>
-          </div>
-
-          {/* Submit Action */}
-          <div className="flex items-center justify-end gap-3 pt-2">
-            <button
-              type="reset"
-              className="px-5 py-2.5 rounded-full text-xs font-semibold text-slate-600 hover:bg-slate-100 border border-transparent"
-            >
-              Clear Form
-            </button>
-            <button
-              type="submit"
-              className="px-6 py-2.5 rounded-full text-xs sm:text-sm font-semibold text-white bg-slate-900 hover:bg-slate-800 shadow-sm transition-all"
-            >
-              Submit Road Condition Report
-            </button>
-          </div>
+          <button
+            type="submit"
+            disabled={submitting}
+            className="w-full py-4 rounded-2xl bg-gradient-to-r from-indigo-600 via-purple-600 to-rose-600 hover:opacity-95 text-white font-extrabold text-sm shadow-md transition"
+          >
+            {submitting ? 'Saving to Supabase PostgreSQL...' : '🚀 Submit Live Hazard Report'}
+          </button>
         </form>
-      </div>
+      )}
     </div>
   );
 }
