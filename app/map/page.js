@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
@@ -12,12 +12,10 @@ export default function MapPage() {
   const [rainSimActive, setRainSimActive] = useState(false);
   const [loading, setLoading] = useState(true);
 
-  // Smart Routing State (Google Maps Style)
-  const [startPoint, setStartPoint] = useState('23.8759,90.3795'); // Uttara Sector 11
-  const [endPoint, setEndPoint] = useState('23.8513,90.4089');   // Airport / NUB Corridor
+  const [startPoint, setStartPoint] = useState('23.8759,90.3795');
+  const [endPoint, setEndPoint] = useState('23.8513,90.4089');
   const [routeInfo, setRouteInfo] = useState(null);
 
-  // Speed-Gated Auto-Sense Telemetry State
   const [simSpeed, setSimSpeed] = useState(6);
   const [simVibration, setSimVibration] = useState(2.1);
   const [telemetryStatus, setTelemetryStatus] = useState('Idle — Waiting for motion...');
@@ -44,7 +42,68 @@ export default function MapPage() {
     loadLiveIntelligence();
   }, []);
 
-  // Load Leaflet CSS & JS dynamically (Zero npm dependency!)
+  const getStatusColor = (status) => {
+    switch (status) {
+      case 'waterlogged': return '#0284c7';
+      case 'damaged': return '#e11d48';
+      case 'construction': return '#d97706';
+      case 'congested': return '#9333ea';
+      case 'clear': return '#10b981';
+      default: return '#64748b';
+    }
+  };
+
+  const renderMapOverlays = () => {
+    if (typeof window === 'undefined' || !window.L || !layerGroupRef.current) return;
+    const L = window.L;
+    layerGroupRef.current.clearLayers();
+
+    roads.forEach((road) => {
+      if (selectedFilter !== 'all' && road.current_status !== selectedFilter) return;
+
+      const color = getStatusColor(road.current_status);
+      const isUnknown = road.current_status === 'unknown';
+
+      const polyline = L.polyline(
+        [[road.start_lat, road.start_lng], [road.end_lat, road.end_lng]],
+        {
+          color: color,
+          weight: 7,
+          opacity: isUnknown ? 0.55 : 0.9,
+          dashArray: isUnknown ? '8, 8' : null
+        }
+      ).addTo(layerGroupRef.current);
+
+      const statusLabel = road.current_status === 'unknown' ? 'No Live Telemetry' : road.current_status;
+      const floodLabel = road.is_flood_prone ? 'Yes (Low Elevation)' : 'No';
+
+      const popupHtml =
+        '<div style="font-family:sans-serif; min-width:210px;">' +
+          '<div style="font-weight:bold; font-size:14px; color:#0f172a;">' + road.name + '</div>' +
+          '<div style="font-size:11px; color:#64748b; margin-bottom:6px;">Code: ' + road.road_code + ' • ' + road.area + '</div>' +
+          '<div style="display:inline-block; padding:2px 8px; border-radius:99px; background:' + color + '; color:#fff; font-size:11px; font-weight:bold; text-transform:uppercase;">' +
+            statusLabel +
+          '</div>' +
+          '<div style="margin-top:8px; font-size:12px; color:#334155;">' +
+            '<b>Confidence Score:</b> ' + road.confidence_score + '%<br/>' +
+            '<b>Data Source:</b> ' + road.data_source + '<br/>' +
+            '<b>Flood-Prone Zone:</b> ' + floodLabel +
+          '</div>' +
+        '</div>';
+
+      polyline.bindPopup(popupHtml);
+
+      L.circleMarker([road.start_lat, road.start_lng], {
+        radius: 6,
+        fillColor: color,
+        color: '#ffffff',
+        weight: 2,
+        fillOpacity: 1
+      }).addTo(layerGroupRef.current);
+    });
+  };
+
+  // Safe Leaflet Map Initialization with Cleanup to prevent 2-sec crash
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
@@ -57,7 +116,10 @@ export default function MapPage() {
     }
 
     const initMap = () => {
-      if (!window.L || !mapContainerRef.current || mapInstanceRef.current) return;
+      if (!window.L || !mapContainerRef.current) return;
+      
+      if (mapInstanceRef.current) return;
+
       const L = window.L;
       const map = L.map(mapContainerRef.current).setView([23.8630, 90.3940], 13);
       L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -78,90 +140,39 @@ export default function MapPage() {
     } else {
       initMap();
     }
+
+    return () => {
+      if (mapInstanceRef.current) {
+        mapInstanceRef.current.remove();
+        mapInstanceRef.current = null;
+      }
+    };
   }, []);
-
-  const getStatusColor = (status) => {
-    switch (status) {
-      case 'waterlogged': return '#0284c7'; // Sky Blue
-      case 'damaged': return '#e11d48';     // Rose Red
-      case 'construction': return '#d97706';// Amber Orange
-      case 'congested': return '#9333ea';   // Purple
-      case 'clear': return '#10b981';       // Emerald Green
-      default: return '#64748b';            // Grey (Unknown / Cold Road)
-    }
-  };
-
-  const renderMapOverlays = () => {
-    if (!window.L || !layerGroupRef.current) return;
-    const L = window.L;
-    layerGroupRef.current.clearLayers();
-
-    roads.forEach((road) => {
-      if (selectedFilter !== 'all' && road.current_status !== selectedFilter) return;
-
-      const color = getStatusColor(road.current_status);
-      const isUnknown = road.current_status === 'unknown';
-
-      const polyline = L.polyline(
-        [[road.start_lat, road.start_lng], [road.end_lat, road.end_lng]],
-        {
-          color,
-          weight: 7,
-          opacity: isUnknown ? 0.55 : 0.9,
-          dashArray: isUnknown ? '8, 8' : null
-        }
-      ).addTo(layerGroupRef.current);
-
-      polyline.bindPopup(
-        <div style="font-family:sans-serif; min-width:210px;">
-          <div style="font-weight:bold; font-size:14px; color:#0f172a;"></div>
-          <div style="font-size:11px; color:#64748b; margin-bottom:6px;">Code:  • </div>
-          <div style="display:inline-block; padding:2px 8px; border-radius:99px; background:; color:#fff; font-size:11px; font-weight:bold; text-transform:uppercase;">
-            
-          </div>
-          <div style="margin-top:8px; font-size:12px; color:#334155;">
-            <b>Confidence Score:</b> %<br/>
-            <b>Data Source:</b> <br/>
-            <b>Flood-Prone Zone:</b> 
-          </div>
-        </div>
-      );
-
-      // Endpoint marker
-      L.circleMarker([road.start_lat, road.start_lng], {
-        radius: 6,
-        fillColor: color,
-        color: '#ffffff',
-        weight: 2,
-        fillOpacity: 1
-      }).addTo(layerGroupRef.current);
-    });
-  };
 
   useEffect(() => {
     renderMapOverlays();
   }, [roads, selectedFilter]);
 
-  // Google Maps Style Smart Routing with OSRM API
   const calculateSmartRoute = async () => {
-    if (!window.L || !routeLayerRef.current) return;
+    if (typeof window === 'undefined' || !window.L || !routeLayerRef.current) return;
     const L = window.L;
     routeLayerRef.current.clearLayers();
 
-    const [sLat, sLng] = startPoint.split(',').map(Number);
-    const [eLat, eLng] = endPoint.split(',').map(Number);
+    const sParts = startPoint.split(',').map(Number);
+    const eParts = endPoint.split(',').map(Number);
+    const sLat = sParts[0], sLng = sParts[1];
+    const eLat = eParts[0], eLng = eParts[1];
 
     try {
-      const url = https://router.project-osrm.org/route/v1/driving/,;,?overview=full&geometries=geojson&alternatives=true;
+      const url = 'https://router.project-osrm.org/route/v1/driving/' + sLng + ',' + sLat + ';' + eLng + ',' + eLat + '?overview=full&geometries=geojson&alternatives=true';
       const res = await fetch(url);
       const data = await res.json();
 
       if (data.routes && data.routes.length > 0) {
         const primary = data.routes[0];
-        const coords = primary.geometry.coordinates.map(c => [c[1], c[0]]);
+        const coords = primary.geometry.coordinates.map((c) => [c[1], c[0]]);
 
-        // Check if destination or corridor has waterlogging/construction
-        const activeHazards = roads.filter(r =>
+        const activeHazards = roads.filter((r) =>
           r.current_status === 'waterlogged' || r.current_status === 'construction' || r.current_status === 'damaged'
         );
 
@@ -174,15 +185,17 @@ export default function MapPage() {
           dashArray: '10, 6'
         }).addTo(routeLayerRef.current);
 
-        mapInstanceRef.current.fitBounds(L.polyline(coords).getBounds(), { padding: [30, 30] });
+        if (mapInstanceRef.current) {
+          mapInstanceRef.current.fitBounds(L.polyline(coords).getBounds(), { padding: [30, 30] });
+        }
 
         setRouteInfo({
           distanceKm: (primary.distance / 1000).toFixed(1),
           durationMin: Math.round((primary.duration / 60) * (hasHazardOnCorridor ? 1.45 : 1)),
           hazardCount: activeHazards.length,
           warning: hasHazardOnCorridor
-            ? ⚠️  Active Hazards (: ) detected near route! ETA adjusted +45%. Safe Bypass Recommended.
-            : '✅ Route is Clear! Optimal travel corridor verified.'
+            ? 'Warning: ' + activeHazards.length + ' Active Hazards (' + activeHazards[0].name + ': ' + activeHazards[0].current_status.toUpperCase() + ') detected near route! ETA adjusted +45%. Safe Bypass Recommended.'
+            : 'Route is Clear! Optimal travel corridor verified.'
         });
       }
     } catch (e) {
@@ -190,7 +203,6 @@ export default function MapPage() {
     }
   };
 
-  // Weather Flood Simulation Handler
   const handleRainSimulation = async () => {
     const nextState = !rainSimActive;
     setRainSimActive(nextState);
@@ -198,18 +210,17 @@ export default function MapPage() {
     await loadLiveIntelligence();
   };
 
-  // Speed-Gated Auto-Sense Telemetry Test Handler
   const handleTelemetryTrigger = async () => {
     if (simSpeed < 12) {
-      setTelemetryStatus(🛑 IGNORED: GPS Speed is  km/h (<12 km/h filter). Stationary shaking or pedestrian jumping rejected!);
+      setTelemetryStatus('IGNORED: GPS Speed is ' + simSpeed + ' km/h (<12 km/h filter). Stationary shaking or pedestrian jumping rejected!');
       return;
     }
     if (simVibration < 5.0) {
-      setTelemetryStatus(✅ Smooth Road: Speed  km/h, Vibration  m/s² (Normal).);
+      setTelemetryStatus('Smooth Road: Speed ' + simSpeed + ' km/h, Vibration ' + simVibration + ' m/s2 (Normal).');
       return;
     }
 
-    setTelemetryStatus(📡 SENDING TELEMETRY: Speed  km/h + High Vibration ( m/s²) verified! Logging to Supabase...);
+    setTelemetryStatus('SENDING TELEMETRY: Speed ' + simSpeed + ' km/h + High Vibration (' + simVibration + ' m/s2) verified! Logging to Supabase...');
     const targetRoad = roads[0];
     if (targetRoad) {
       await createHazardReport({
@@ -217,32 +228,31 @@ export default function MapPage() {
         reporter_name: 'Auto-Sense Telemetry Engine',
         hazard_type: 'damaged',
         severity: 'high',
-        description: Automated accelerometer spike ( m/s²) detected at  km/h valid vehicle speed.,
+        description: 'Automated accelerometer spike (' + simVibration + ' m/s2) detected at ' + simSpeed + ' km/h valid vehicle speed.',
         source_type: 'auto_motion_sensor',
         gps_speed_kmh: simSpeed,
         vibration_index: simVibration,
         verification_status: 'pending'
       });
       await loadLiveIntelligence();
-      setTelemetryStatus(🎉 Logged to Supabase! Check Moderator Dashboard to verify.);
+      setTelemetryStatus('Logged to Supabase! Check Moderator Dashboard to verify.');
     }
   };
 
   const filters = [
     { id: 'all', label: 'All Corridors', count: roads.length },
-    { id: 'waterlogged', label: '💧 Waterlogged', count: roads.filter(r => r.current_status === 'waterlogged').length },
-    { id: 'damaged', label: '🚧 Damaged / Potholes', count: roads.filter(r => r.current_status === 'damaged').length },
-    { id: 'construction', label: '⚠️ Construction', count: roads.filter(r => r.current_status === 'construction').length },
-    { id: 'congested', label: '🚗 Congested', count: roads.filter(r => r.current_status === 'congested').length },
-    { id: 'clear', label: '✨ Clear', count: roads.filter(r => r.current_status === 'clear').length },
-    { id: 'unknown', label: '❔ No Telemetry (Cold Road)', count: roads.filter(r => r.current_status === 'unknown').length },
+    { id: 'waterlogged', label: 'Waterlogged', count: roads.filter((r) => r.current_status === 'waterlogged').length },
+    { id: 'damaged', label: 'Damaged / Potholes', count: roads.filter((r) => r.current_status === 'damaged').length },
+    { id: 'construction', label: 'Construction', count: roads.filter((r) => r.current_status === 'construction').length },
+    { id: 'congested', label: 'Congested', count: roads.filter((r) => r.current_status === 'congested').length },
+    { id: 'clear', label: 'Clear', count: roads.filter((r) => r.current_status === 'clear').length },
+    { id: 'unknown', label: 'No Telemetry (Cold Road)', count: roads.filter((r) => r.current_status === 'unknown').length },
   ];
 
   return (
     <div className="min-h-screen bg-slate-50 py-8 px-4 sm:px-6 lg:px-8">
       <div className="max-w-7xl mx-auto space-y-6">
 
-        {/* Top Header + Live Weather Radar */}
         <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-200 flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
           <div>
             <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
@@ -256,29 +266,28 @@ export default function MapPage() {
             </p>
           </div>
 
-          {/* Live Weather & Rain Simulator Box */}
           <div className="bg-sky-50 border border-sky-200 rounded-xl p-4 flex flex-col sm:flex-row items-center gap-4 w-full lg:w-auto">
             <div className="text-sm">
-              <div className="font-bold text-sky-950">🌦️ Dhaka Weather Radar (Open-Meteo)</div>
+              <div className="font-bold text-sky-950">Dhaka Weather Radar (Open-Meteo)</div>
               <div className="text-sky-800 text-xs mt-0.5">
-                Temp: <b>{weather.temperature_2m}°C</b> | Rain: <b>{rainSimActive ? '48.5 mm/h (STORM)' : ${weather.rain || 0} mm}</b> | Wind: <b>{weather.wind_speed_10m} km/h</b>
+                Temp: <b>{weather.temperature_2m}°C</b> | Rain: <b>{rainSimActive ? '48.5 mm/h (STORM)' : (weather.rain || 0) + ' mm'}</b> | Wind: <b>{weather.wind_speed_10m} km/h</b>
               </div>
             </div>
             <button
               onClick={handleRainSimulation}
-              className={px-4 py-2 rounded-lg text-xs font-bold transition shadow-sm }
+              className={rainSimActive
+                ? 'px-4 py-2 rounded-lg text-xs font-bold transition shadow-sm bg-rose-600 text-white hover:bg-rose-700'
+                : 'px-4 py-2 rounded-lg text-xs font-bold transition shadow-sm bg-sky-600 text-white hover:bg-sky-700'}
             >
-              {rainSimActive ? '🛑 Stop Rain Simulation' : '🌧️ Simulate Heavy Rain (Flood Trigger)'}
+              {rainSimActive ? 'Stop Rain Simulation' : 'Simulate Heavy Rain (Flood Trigger)'}
             </button>
           </div>
         </div>
 
-        {/* Google Maps Style Smart Route Planner + Speed-Gated Telemetry Lab */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {/* Smart Route Box */}
           <div className="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-3">
             <div className="flex items-center justify-between">
-              <h2 className="font-bold text-slate-900 text-base">🧭 Smart Hazard-Aware Route Planner (OSRM Engine)</h2>
+              <h2 className="font-bold text-slate-900 text-base">Smart Hazard-Aware Route Planner (OSRM Engine)</h2>
               <span className="text-xs bg-indigo-50 text-indigo-700 px-2.5 py-1 rounded-full font-semibold border border-indigo-200">
                 Google Maps Alternative
               </span>
@@ -313,10 +322,10 @@ export default function MapPage() {
               onClick={calculateSmartRoute}
               className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2.5 rounded-xl text-sm transition"
             >
-              🔍 Find Safest Route & Check Live Hazards
+              Find Safest Route & Check Live Hazards
             </button>
             {routeInfo && (
-              <div className={p-3 rounded-xl text-xs border }>
+              <div className={routeInfo.hazardCount > 0 ? 'p-3 rounded-xl text-xs border bg-rose-50 border-rose-200 text-rose-900' : 'p-3 rounded-xl text-xs border bg-emerald-50 border-emerald-200 text-emerald-900'}>
                 <div className="font-bold text-sm mb-1">
                   Distance: {routeInfo.distanceKm} km | Adjusted ETA: {routeInfo.durationMin} mins
                 </div>
@@ -325,10 +334,9 @@ export default function MapPage() {
             )}
           </div>
 
-          {/* Speed-Gated Motion Sensor Filter Box (Edge Case Solution) */}
           <div className="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-3">
             <div className="flex items-center justify-between">
-              <h2 className="font-bold text-slate-900 text-base">📳 Speed-Gated Vibration Filter (Anti-False-Positive)</h2>
+              <h2 className="font-bold text-slate-900 text-base">Speed-Gated Vibration Filter (Anti-False-Positive)</h2>
               <span className="text-xs bg-amber-50 text-amber-800 px-2.5 py-1 rounded-full font-semibold border border-amber-200">
                 &gt;12 km/h Rule Active
               </span>
@@ -350,7 +358,7 @@ export default function MapPage() {
                   className="w-full mt-1"
                 />
                 <div className="text-[11px] text-slate-500">
-                  {simSpeed < 12 ? '🚶 Pedestrian / Standing (Blocked)' : '🚗 Moving Vehicle (Valid)'}
+                  {simSpeed < 12 ? 'Pedestrian / Standing (Blocked)' : 'Moving Vehicle (Valid)'}
                 </div>
               </div>
               <div>
@@ -367,7 +375,7 @@ export default function MapPage() {
                   className="w-full mt-1"
                 />
                 <div className="text-[11px] text-slate-500">
-                  {simVibration >= 5 ? '⚠️ Rough Pothole Spike' : '✨ Normal Vibration'}
+                  {simVibration >= 5 ? 'Rough Pothole Spike' : 'Normal Vibration'}
                 </div>
               </div>
             </div>
@@ -375,7 +383,7 @@ export default function MapPage() {
               onClick={handleTelemetryTrigger}
               className="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold py-2.5 rounded-xl text-sm transition"
             >
-              📡 Test Motion Telemetry Filter
+              Test Motion Telemetry Filter
             </button>
             <div className="p-2.5 rounded-lg bg-slate-100 text-slate-800 text-xs font-medium border border-slate-200">
               {telemetryStatus}
@@ -383,20 +391,20 @@ export default function MapPage() {
           </div>
         </div>
 
-        {/* Filter Pills */}
         <div className="flex flex-wrap gap-2">
           {filters.map((f) => (
             <button
               key={f.id}
               onClick={() => setSelectedFilter(f.id)}
-              className={px-4 py-2 rounded-full text-xs font-bold border transition }
+              className={selectedFilter === f.id
+                ? 'px-4 py-2 rounded-full text-xs font-bold border transition bg-slate-900 text-white border-slate-900'
+                : 'px-4 py-2 rounded-full text-xs font-bold border transition bg-white text-slate-700 border-slate-300 hover:bg-slate-100'}
             >
               {f.label} ({f.count})
             </button>
           ))}
         </div>
 
-        {/* Main Interactive Leaflet Map + Live Road Cards */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div className="lg:col-span-2 bg-white rounded-2xl p-3 shadow-sm border border-slate-200">
             <div
@@ -405,10 +413,9 @@ export default function MapPage() {
             />
           </div>
 
-          {/* Live Database Road Segments List */}
           <div className="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-4 max-h-[525px] overflow-y-auto">
             <div className="flex items-center justify-between border-b pb-3">
-              <h3 className="font-bold text-slate-900">🛣️ Live Corridors (Supabase)</h3>
+              <h3 className="font-bold text-slate-900">Live Corridors (Supabase)</h3>
               <Link href="/report" className="text-xs font-bold text-indigo-600 hover:underline">
                 + Submit Report
               </Link>
@@ -418,7 +425,7 @@ export default function MapPage() {
               <div className="text-sm text-slate-500 py-8 text-center">Loading live telemetry from Supabase...</div>
             ) : (
               roads
-                .filter(r => selectedFilter === 'all' || r.current_status === selectedFilter)
+                .filter((r) => selectedFilter === 'all' || r.current_status === selectedFilter)
                 .map((road) => (
                   <div key={road.id} className="p-3.5 rounded-xl border border-slate-200 bg-slate-50 space-y-1.5">
                     <div className="flex items-center justify-between">
@@ -436,7 +443,7 @@ export default function MapPage() {
                     </div>
                     <div className="flex items-center justify-between text-[11px] text-slate-500 pt-1">
                       <span>Confidence: <b>{road.confidence_score}%</b></span>
-                      <span>{road.is_flood_prone ? '🌊 Flood-Prone Zone' : '✅ Elevated Road'}</span>
+                      <span>{road.is_flood_prone ? 'Flood-Prone Zone' : 'Elevated Road'}</span>
                     </div>
                   </div>
                 ))
