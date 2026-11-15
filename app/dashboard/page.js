@@ -31,7 +31,7 @@ export default function DashboardPage() {
     setActionMsg('⏳ Updating Supabase relational tables & audit logs...');
     await moderateReport(report.id, report.road_id, report.hazard_type, decision, 'Madiha Haider Imama');
     await loadData();
-    setActionMsg(✅ Report ! Live Map & Audit Trail updated.);
+    setActionMsg('✅ Report ! Live Map & Audit Trail updated.');
   };
 
   return (
