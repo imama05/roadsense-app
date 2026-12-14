@@ -1,322 +1,269 @@
 'use client';
 
-import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { fetchRoads, createHazardReport } from '../../lib/supabase';
 
-const FALLBACK_ROADS = [
-  { id: 'nub-kawla-masjid', name: 'NUB Permanent Campus & Kawla Jame Masjid (Kawla)' },
-  { id: 'kawla-bazar-airport-road', name: 'Kawla Bazar – Airport Approach Road (Kawla)' },
-  { id: 'ashkona-kawla-link-road', name: 'Ashkona – Kawla Connector Link Road (Ashkona–Kawla)' },
-  { id: 'ashkona-main-link', name: 'Ashkona Main Link Corridor (Ashkona)' },
-  { id: 'kawla-walking-lane', name: 'Kawla Inner Footpath & Walking Lane (Kawla)' },
-  { id: 'ashkona-walking-path', name: 'Ashkona Goli & Pedestrian Path (Ashkona)' },
-];
-
-export default function ReportPage() {
-  const [roads, setRoads] = useState([]);
-  const [selectedRoadId, setSelectedRoadId] = useState('');
-  const [selectedType, setSelectedType] = useState('damaged');
-  const [severity, setSeverity] = useState('medium');
-  const [reporterName, setReporterName] = useState('');
-  const [description, setDescription] = useState('');
-
-  // Optional community/visual proof fields (never required for instant reporting)
-  const [mediaFile, setMediaFile] = useState(null);
-  const [communityLink, setCommunityLink] = useState('');
-  const [sourceNote, setSourceNote] = useState('instant_commuter');
-
-  const [loading, setLoading] = useState(false);
-  const [successMsg, setSuccessMsg] = useState('');
-  const [errorMsg, setErrorMsg] = useState('');
-
-  useEffect(() => {
-    let active = true;
-    async function loadRoads() {
-      try {
-        const data = await fetchRoads();
-        if (!active) return;
-        if (Array.isArray(data) && data.length > 0) {
-          setRoads(data);
-          setSelectedRoadId(data[0].id);
-        } else {
-          setRoads(FALLBACK_ROADS);
-          setSelectedRoadId(FALLBACK_ROADS[0].id);
-        }
-      } catch {
-        if (!active) return;
-        setRoads(FALLBACK_ROADS);
-        setSelectedRoadId(FALLBACK_ROADS[0].id);
-      }
-    }
-    loadRoads();
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  const handleFileChange = (e) => {
-    const file = e.target.files?.[0] || null;
-    setMediaFile(file);
-  };
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setSuccessMsg('');
-    setErrorMsg('');
-    setLoading(true);
-
-    try {
-      const roadObj = roads.find((r) => String(r.id) === String(selectedRoadId));
-      const roadLabel = roadObj?.name || selectedRoadId || 'Kawla / Ashkona Corridor';
-
-      const extraDetails = [];
-      if (sourceNote === 'community_media') {
-        extraDetails.push('Source: Community / Social Post');
-      } else if (sourceNote === 'field_pilot') {
-        extraDetails.push('Source: Local Pilot / Transport');
-      } else {
-        extraDetails.push('Source: Instant Road Check');
-      }
-
-      if (communityLink.trim()) {
-        extraDetails.push(`Community Link: ${communityLink.trim()}`);
-      }
-      if (mediaFile) {
-        extraDetails.push(`Optional Media Attached: ${mediaFile.name}`);
-      }
-
-      const finalDescription = [
-        `[${roadLabel}]`,
-        description.trim() || 'Quick instant road status update.',
-        extraDetails.length > 0 ? `(${extraDetails.join(' | ')})` : '',
-      ]
-        .filter(Boolean)
-        .join(' ');
-
-      await createHazardReport({
-        road_id: selectedRoadId,
-        hazard_type: selectedType,
-        severity,
-        reporter_name: reporterName.trim() || 'NUB Commuter',
-        description: finalDescription,
-      });
-
-      setSuccessMsg('Road status report submitted successfully!');
-      setDescription('');
-      setCommunityLink('');
-      setMediaFile(null);
-    } catch (err) {
-      setErrorMsg(err?.message || 'Could not submit report right now. Please try again.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
+export default function HomePage() {
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
-      <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
-        {/* Top Header */}
-        <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div>
-            <span className="text-xs font-extrabold uppercase tracking-wider text-indigo-600">
-              Ashkona & Kawla · NUB Campus Pilot
+    <div className="min-h-screen bg-gradient-to-b from-indigo-50/70 via-white to-slate-50 text-slate-900">
+      <style jsx>{`
+        @keyframes driveCar {
+          0% {
+            transform: translateX(-20px);
+          }
+          50% {
+            transform: translateX(135px);
+          }
+          100% {
+            transform: translateX(-20px);
+          }
+        }
+        @keyframes moveDash {
+          0% {
+            background-position: 0 0;
+          }
+          100% {
+            background-position: -48px 0;
+          }
+        }
+        .animate-car {
+          animation: driveCar 5.5s ease-in-out infinite;
+        }
+        .road-stripes {
+          background-image: repeating-linear-gradient(
+            90deg,
+            #facc15 0px,
+            #facc15 20px,
+            transparent 20px,
+            transparent 36px
+          );
+          background-size: 36px 4px;
+          animation: moveDash 1.2s linear infinite;
+        }
+      `}</style>
+
+      {/* Hero + Animated Road & Car */}
+      <section className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-12">
+        <div className="bg-white rounded-3xl p-8 md:p-10 shadow-sm border border-slate-200/80 flex flex-col lg:flex-row items-center justify-between gap-8">
+          <div className="space-y-4 max-w-2xl">
+            <span className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full text-xs font-bold bg-indigo-100 text-indigo-800 border border-indigo-200">
+              ● ASHKONA & KAWLA · NUB PERMANENT CAMPUS
             </span>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1">
-              Instant Road Condition Report
+            <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-slate-900 leading-tight">
+              RoadSense — Smart Road Condition Intelligence
             </h1>
-            <p className="text-xs sm:text-sm text-slate-600 mt-1">
-              Share right-now road status quickly. Photo, video, or community links are completely optional.
+            <p className="text-slate-600 text-base leading-relaxed">
+              Instant road condition awareness across Ashkona and Kawla around Northern University Bangladesh Permanent Campus (opposite Kawla Jame Masjid).
             </p>
+            <div className="flex flex-wrap gap-3 pt-2">
+              <Link
+                href="/map"
+                className="px-5 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold transition shadow-sm"
+              >
+                Open Live Corridor Map →
+              </Link>
+              <Link
+                href="/report"
+                className="px-5 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-sm font-bold transition"
+              >
+                Submit Road Report
+              </Link>
+              <Link
+                href="/dashboard"
+                className="px-5 py-3 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-sm font-bold transition"
+              >
+                Moderator Console
+              </Link>
+            </div>
           </div>
-          <div className="flex gap-2 shrink-0">
-            <Link
-              href="/map"
-              className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition"
-            >
-              ← Map
-            </Link>
-            <Link
-              href="/"
-              className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition"
-            >
-              Home
-            </Link>
+
+          {/* Road & Moving Car Animation */}
+          <div className="w-full max-w-xs shrink-0 space-y-2">
+            <div className="flex items-center justify-between text-[11px] font-bold text-slate-500 px-1">
+              <span>Ashkona</span>
+              <span className="text-indigo-700">NUB Kawla Corridor</span>
+            </div>
+
+            <div className="rounded-3xl bg-gradient-to-b from-sky-100 via-indigo-50 to-emerald-50 border border-slate-200 p-4 overflow-hidden shadow-xs">
+              <div className="text-[11px] font-bold text-indigo-800 mb-3 text-center">
+                Live Corridor Status Tracking
+              </div>
+
+              {/* Road Track */}
+              <div className="relative h-20 rounded-2xl bg-slate-800 border-y-4 border-slate-600 flex items-center px-3 overflow-hidden">
+                {/* Center dashed line */}
+                <div className="w-full h-1 road-stripes opacity-90" />
+
+                {/* Moving Car */}
+                <div className="animate-car absolute left-2 top-3 flex flex-col items-center">
+                  <div className="w-14 h-7 rounded-t-xl bg-indigo-500 border border-indigo-300 flex items-center justify-center gap-1">
+                    <span className="w-3 h-2.5 rounded-xs bg-sky-200" />
+                    <span className="w-3 h-2.5 rounded-xs bg-sky-200" />
+                  </div>
+                  <div className="w-20 h-4 -mt-0.5 rounded-xl bg-indigo-600 border border-indigo-400 flex items-center justify-between px-2">
+                    <span className="w-3 h-3 rounded-full bg-slate-950 border-2 border-slate-300" />
+                    <span className="text-[8px] font-extrabold text-white tracking-tight">
+                      ROAD
+                    </span>
+                    <span className="w-3 h-3 rounded-full bg-slate-950 border-2 border-slate-300" />
+                  </div>
+                </div>
+              </div>
+
+              <p className="text-[11px] text-slate-600 text-center mt-2.5">
+                Main roads, link roads & walking lanes
+              </p>
+            </div>
           </div>
         </div>
+      </section>
 
-        {/* Form Card */}
-        <form
-          onSubmit={handleSubmit}
-          className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/80 shadow-sm space-y-5"
-        >
-          {successMsg && (
-            <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm font-semibold">
-              {successMsg}
-            </div>
-          )}
-
-          {errorMsg && (
-            <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-sm font-semibold">
-              {errorMsg}
-            </div>
-          )}
-
-          {/* Road / Corridor */}
-          <div className="space-y-1.5">
-            <label className="block text-xs font-extrabold uppercase tracking-wider text-slate-700">
-              Road, Link Road, or Walking Path (Ashkona & Kawla)
-            </label>
-            <select
-              value={selectedRoadId}
-              onChange={(e) => setSelectedRoadId(e.target.value)}
-              className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-            >
-              {roads.map((road) => (
-                <option key={road.id} value={road.id}>
-                  {road.name || road.id}
-                </option>
-              ))}
-            </select>
+      {/* Why We Built RoadSense */}
+      <section className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pb-12">
+        <div className="bg-white rounded-3xl p-8 border border-slate-200/80 shadow-sm space-y-5">
+          <div>
+            <span className="text-xs font-extrabold uppercase tracking-wider text-indigo-600">
+              Why We Built This App
+            </span>
+            <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1">
+              Instant Road Status Around Ashkona, Kawla & NUB Campus
+            </h2>
           </div>
 
-          {/* Condition Type & Severity */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="space-y-1.5">
-              <label className="block text-xs font-extrabold uppercase tracking-wider text-slate-700">
-                Road Condition Type
-              </label>
-              <select
-                value={selectedType}
-                onChange={(e) => setSelectedType(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-              >
-                <option value="damaged">Damaged / Potholes</option>
-                <option value="congestion">Traffic / Jam</option>
-                <option value="waterlogged">Waterlogging / Rain</option>
-                <option value="construction">Roadwork / Obstruction</option>
-                <option value="clear">Clear / Smooth</option>
-              </select>
-            </div>
+          <p className="text-slate-600 text-sm sm:text-base leading-relaxed">
+            Commuters and students moving around Northern University Bangladesh Permanent Campus in Kawla (opposite Kawla Jame Masjid) and across Ashkona face sudden slowdowns, waterlogging, and route changes. Our goal is to provide fast, practical road condition awareness without forcing heavy photo or video uploads—while still allowing optional visual or community proof whenever available.
+          </p>
 
-            <div className="space-y-1.5">
-              <label className="block text-xs font-extrabold uppercase tracking-wider text-slate-700">
-                Severity Level
-              </label>
-              <select
-                value={severity}
-                onChange={(e) => setSeverity(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-              >
-                <option value="low">Low</option>
-                <option value="medium">Medium</option>
-                <option value="high">High</option>
-              </select>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-1">
+            <div className="rounded-2xl bg-indigo-50/60 border border-indigo-100 p-4">
+              <h3 className="font-bold text-slate-900 text-sm">1. Instant Decision Support</h3>
+              <p className="text-xs text-slate-600 mt-1 leading-relaxed">
+                Helps commuters check current road conditions quickly before heading out through Kawla or Ashkona.
+              </p>
+            </div>
+            <div className="rounded-2xl bg-emerald-50/60 border border-emerald-100 p-4">
+              <h3 className="font-bold text-slate-900 text-sm">2. Local Corridor Pilot</h3>
+              <p className="text-xs text-slate-600 mt-1 leading-relaxed">
+                Focused specifically on NUB Permanent Campus, Kawla, Ashkona, link roads, and walking paths.
+              </p>
+            </div>
+            <div className="rounded-2xl bg-amber-50/60 border border-amber-100 p-4">
+              <h3 className="font-bold text-slate-900 text-sm">3. Optional Media & Community Input</h3>
+              <p className="text-xs text-slate-600 mt-1 leading-relaxed">
+                Keeps photo, video, and community post links optional so quick reporting stays effortless.
+              </p>
             </div>
           </div>
+        </div>
+      </section>
 
-          {/* Reporter Name */}
-          <div className="space-y-1.5">
-            <label className="block text-xs font-extrabold uppercase tracking-wider text-slate-700">
-              Your Name (Optional)
-            </label>
-            <input
-              type="text"
-              value={reporterName}
-              onChange={(e) => setReporterName(e.target.value)}
-              placeholder="e.g., NUB Student or Commuter"
-              className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-            />
+      {/* Meet the Creators / Biography Section */}
+      <section className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pb-16">
+        <div className="bg-white rounded-3xl p-8 border border-slate-200/80 shadow-sm space-y-6">
+          <div>
+            <span className="text-xs font-extrabold uppercase tracking-wider text-indigo-600">
+              Meet the Creators · Team Nexora Forge
+            </span>
+            <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1">
+              Madiha Haider Imama & Umme Habiba
+            </h2>
+            <p className="text-slate-600 text-sm mt-1">
+              Computer Science & Engineering (CSE) students at Northern University Bangladesh (NUB).
+            </p>
           </div>
 
-          {/* Quick Note */}
-          <div className="space-y-1.5">
-            <label className="block text-xs font-extrabold uppercase tracking-wider text-slate-700">
-              What is happening right now?
-            </label>
-            <textarea
-              rows={3}
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="Example: Slow movement opposite Kawla Jame Masjid or standing water near Ashkona link road..."
-              className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-            />
-          </div>
-
-          {/* Optional Visual / Community Proof Box */}
-          <div className="rounded-2xl border border-indigo-100 bg-indigo-50/50 p-4 space-y-3.5">
-            <div className="flex items-center justify-between gap-2">
-              <div>
-                <h2 className="text-xs font-extrabold uppercase tracking-wider text-indigo-800">
-                  Optional Photo, Video or Community Post Reference
-                </h2>
-                <p className="text-[11px] text-slate-600 mt-0.5">
-                  Not required for instant updates—attach a photo/video or community post link only when helpful.
-                </p>
-              </div>
-              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-white text-indigo-700 border border-indigo-200 shrink-0">
-                Optional
-              </span>
-            </div>
-
-            <div className="space-y-1">
-              <label className="block text-xs font-bold text-slate-700">
-                Input Type
-              </label>
-              <select
-                value={sourceNote}
-                onChange={(e) => setSourceNote(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900"
-              >
-                <option value="instant_commuter">Instant Road Status (No Media Needed)</option>
-                <option value="community_media">Community / Social Group Media</option>
-                <option value="field_pilot">Local Corridor / Transport Pilot Note</option>
-              </select>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="space-y-1">
-                <label className="block text-xs font-bold text-slate-700">
-                  Photo or Video File (Optional)
-                </label>
-                <input
-                  type="file"
-                  accept="image/*,video/*"
-                  onChange={handleFileChange}
-                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-slate-700 file:mr-2 file:rounded-lg file:border-0 file:bg-indigo-100 file:px-2.5 file:py-1 file:text-xs file:font-bold file:text-indigo-800"
-                />
-                {mediaFile && (
-                  <p className="text-[11px] text-indigo-700 font-medium">
-                    Selected: {mediaFile.name}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {/* Creator 1: Madiha Haider Imama */}
+            <div className="rounded-2xl border border-slate-200 bg-slate-50/60 p-6 space-y-4">
+              <div className="flex items-center gap-4">
+                <div className="w-16 h-16 rounded-full overflow-hidden border-2 border-indigo-500 bg-indigo-100 flex items-center justify-center shrink-0">
+                  <img
+                    src="/madiha.jpg"
+                    alt="Madiha Haider Imama"
+                    className="w-full h-full object-cover"
+                    onError={(e) => {
+                      e.currentTarget.style.display = 'none';
+                    }}
+                  />
+                  <span className="text-indigo-700 font-extrabold text-lg">MI</span>
+                </div>
+                <div>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h3 className="text-lg font-extrabold text-slate-900">
+                      Madiha Haider Imama
+                    </h3>
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-800">
+                      CSE · NUB
+                    </span>
+                  </div>
+                  <p className="text-xs font-bold text-indigo-700 mt-0.5">
+                    Full-Stack Web & Data Systems Lead
                   </p>
-                )}
+                </div>
               </div>
 
-              <div className="space-y-1">
-                <label className="block text-xs font-bold text-slate-700">
-                  Community / Facebook Post Link (Optional)
-                </label>
-                <input
-                  type="url"
-                  value={communityLink}
-                  onChange={(e) => setCommunityLink(e.target.value)}
-                  placeholder="https://..."
-                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900"
-                />
+              <p className="text-sm text-slate-600 leading-relaxed">
+                CSE student interested in web development, data management, SQL databases, Python-based project tasks, computer networking, and building practical software projects.
+              </p>
+
+              <div className="flex flex-wrap gap-2 pt-1">
+                {['Web Development', 'Data & SQL', 'Python', 'Networking & Projects'].map((skill) => (
+                  <span
+                    key={skill}
+                    className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700"
+                  >
+                    {skill}
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            {/* Creator 2: Umme Habiba */}
+            <div className="rounded-2xl border border-slate-200 bg-slate-50/60 p-6 space-y-4">
+              <div className="flex items-center gap-4">
+                <div className="w-16 h-16 rounded-full overflow-hidden border-2 border-violet-500 bg-violet-100 flex items-center justify-center shrink-0">
+                  <img
+                    src="/habiba.jpg"
+                    alt="Umme Habiba"
+                    className="w-full h-full object-cover"
+                    onError={(e) => {
+                      e.currentTarget.style.display = 'none';
+                    }}
+                  />
+                  <span className="text-violet-700 font-extrabold text-lg">UH</span>
+                </div>
+                <div>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h3 className="text-lg font-extrabold text-slate-900">
+                      Umme Habiba
+                    </h3>
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-violet-100 text-violet-800">
+                      CSE · NUB
+                    </span>
+                  </div>
+                  <p className="text-xs font-bold text-violet-700 mt-0.5">
+                    UI/UX Design, Field Research & QA Lead
+                  </p>
+                </div>
+              </div>
+
+              <p className="text-sm text-slate-600 leading-relaxed">
+                CSE student focused on interface usability, system analysis, local field research across Ashkona and Kawla, database documentation, and software testing.
+              </p>
+
+              <div className="flex flex-wrap gap-2 pt-1">
+                {['UI/UX & Design', 'System Analysis', 'Field Research', 'QA & Testing'].map((skill) => (
+                  <span
+                    key={skill}
+                    className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700"
+                  >
+                    {skill}
+                  </span>
+                ))}
               </div>
             </div>
           </div>
-
-          {/* Submit Button */}
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full py-3.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white text-sm font-extrabold transition shadow-sm"
-          >
-            {loading ? 'Submitting Report...' : 'Submit Instant Road Report'}
-          </button>
-        </form>
-      </div>
+        </div>
+      </section>
     </div>
   );
 }
