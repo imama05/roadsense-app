@@ -1,13 +1,7 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import Link from 'next/link';
-
-const NUB_KAWLA_CENTER = [23.8548, 90.4095];
-const DHAKA_BOUNDS = [
-  [23.70, 90.33],
-  [23.90, 90.46],
-];
 
 const WEATHER_PROFILES = [
   {
@@ -42,71 +36,116 @@ const DEMO_ROADS = [
     name: 'NUB Permanent Campus & Kawla Jame Masjid Road',
     area: 'Kawla (Opposite Kawla Jame Masjid)',
     kind: 'Campus & Main Stretch',
-    coords: [
-      [23.8565, 90.4085],
-      [23.8548, 90.4095],
-      [23.8528, 90.4106],
-    ],
-    pin: [23.8548, 90.4095],
-    clearState: { label: 'Valo / Good', tone: 'good', color: '#16a34a', desc: 'Smooth movement around NUB Campus & Kawla Jame Masjid.' },
-    rainState: { label: 'Kharap / Slow & Wet', tone: 'bad', color: '#dc2626', desc: 'Wet surface & peak commuter slowdown near campus.' },
-    heavyState: { label: 'Kharap / Water & Jam', tone: 'water', color: '#2563eb', desc: 'Water accumulation & heavy slowdown predicted in heavy rain.' },
+    path: 'M 48 34 L 53 45 L 58 55',
+    pinX: 53,
+    pinY: 45,
+    clearState: {
+      label: 'Valo / Good',
+      tone: 'good',
+      color: '#16a34a',
+      desc: 'Smooth movement around NUB Campus & Kawla Jame Masjid.',
+    },
+    rainState: {
+      label: 'Kharap / Slow & Wet',
+      tone: 'bad',
+      color: '#dc2626',
+      desc: 'Wet surface & peak commuter slowdown near campus.',
+    },
+    heavyState: {
+      label: 'Kharap / Water & Jam',
+      tone: 'water',
+      color: '#2563eb',
+      desc: 'Water accumulation & heavy slowdown predicted in heavy rain.',
+    },
   },
   {
     id: 'kawla-airport-main',
     name: 'Kawla Bazar – Ashkona Main Corridor',
     area: 'Kawla – Ashkona',
     kind: 'Main Road',
-    coords: [
-      [23.8595, 90.4062],
-      [23.8548, 90.4095],
-      [23.8485, 90.4112],
-    ],
-    pin: [23.8582, 90.4071],
-    clearState: { label: 'Construction / Caution', tone: 'construction', color: '#ea580c', desc: 'Ongoing road/drainage work & lane narrowing on parts of the stretch.' },
-    rainState: { label: 'Kharap / Congested', tone: 'bad', color: '#dc2626', desc: 'Slippery work zone + traffic slowdown during light rain.' },
-    heavyState: { label: 'Kharap / Waterlogged', tone: 'water', color: '#2563eb', desc: 'High risk of water pooling & severe jam in heavy rain.' },
+    path: 'M 42 20 L 48 34 L 53 45 L 55 64',
+    pinX: 44,
+    pinY: 25,
+    clearState: {
+      label: 'Construction / Caution',
+      tone: 'construction',
+      color: '#ea580c',
+      desc: 'Ongoing road/drainage work & lane narrowing on parts of the stretch.',
+    },
+    rainState: {
+      label: 'Kharap / Congested',
+      tone: 'bad',
+      color: '#dc2626',
+      desc: 'Slippery work zone + traffic slowdown during light rain.',
+    },
+    heavyState: {
+      label: 'Kharap / Waterlogged',
+      tone: 'water',
+      color: '#2563eb',
+      desc: 'High risk of water pooling & severe jam in heavy rain.',
+    },
   },
   {
     id: 'ashkona-link-1',
     name: 'Ashkona – Kawla Link Road (Demo)',
     area: 'Ashkona – Kawla',
     kind: 'Link Road',
-    coords: [
-      [23.8528, 90.4106],
-      [23.8505, 90.4138],
-      [23.8476, 90.4122],
-    ],
-    pin: [23.8505, 90.4138],
-    clearState: { label: 'Valo / Good', tone: 'good', color: '#16a34a', desc: 'Good connector link road between Ashkona and Kawla.' },
-    rainState: { label: 'Construction / Watch', tone: 'construction', color: '#ea580c', desc: 'Damp surface with minor utility/repair watch.' },
-    heavyState: { label: 'Kharap / Pani Jome', tone: 'water', color: '#2563eb', desc: 'Predicted waterlogging on low link pocket during heavy rain.' },
+    path: 'M 58 55 L 67 59 L 73 65',
+    pinX: 67,
+    pinY: 59,
+    clearState: {
+      label: 'Valo / Good',
+      tone: 'good',
+      color: '#16a34a',
+      desc: 'Good connector link road between Ashkona and Kawla.',
+    },
+    rainState: {
+      label: 'Construction / Watch',
+      tone: 'construction',
+      color: '#ea580c',
+      desc: 'Damp surface with minor utility/repair watch.',
+    },
+    heavyState: {
+      label: 'Kharap / Pani Jome',
+      tone: 'water',
+      color: '#2563eb',
+      desc: 'Predicted waterlogging on low link pocket during heavy rain.',
+    },
   },
   {
     id: 'ashkona-inner-link',
     name: 'Ashkona Inner Link & Walking Goli (Demo)',
     area: 'Ashkona',
     kind: 'Link / Walking Goli',
-    coords: [
-      [23.8485, 90.4112],
-      [23.8468, 90.4078],
-      [23.8452, 90.4045],
-    ],
-    pin: [23.8468, 90.4078],
-    clearState: { label: 'Valo / Walkable', tone: 'good', color: '#16a34a', desc: 'Clear internal link & walking lane in dry weather.' },
-    rainState: { label: 'Kharap / Slippery Goli', tone: 'bad', color: '#dc2626', desc: 'Narrow/slippery lane in light rain; walk carefully.' },
-    heavyState: { label: 'Kharap / Waterlogged', tone: 'water', color: '#2563eb', desc: 'Low goli waterlogging predicted under heavy rain.' },
+    path: 'M 55 64 L 43 68 L 31 74',
+    pinX: 43,
+    pinY: 68,
+    clearState: {
+      label: 'Valo / Walkable',
+      tone: 'good',
+      color: '#16a34a',
+      desc: 'Clear internal link & walking lane in dry weather.',
+    },
+    rainState: {
+      label: 'Kharap / Slippery Goli',
+      tone: 'bad',
+      color: '#dc2626',
+      desc: 'Narrow/slippery lane in light rain; walk carefully.',
+    },
+    heavyState: {
+      label: 'Kharap / Waterlogged',
+      tone: 'water',
+      color: '#2563eb',
+      desc: 'Low goli waterlogging predicted under heavy rain.',
+    },
   },
 ];
 
 export default function MapPage() {
-  const mapRef = useRef(null);
-  const mapInstanceRef = useRef(null);
-  const layerGroupRef = useRef(null);
-
   const [weatherId, setWeatherId] = useState('clear');
   const [selectedRoad, setSelectedRoad] = useState(DEMO_ROADS[0]);
   const [filterTone, setFilterTone] = useState('all');
+  const [zoomLevel, setZoomLevel] = useState(1); // 1 = Full Dhaka, 1.35 = NUB Kawla & Ashkona Focus
 
   const weather =
     WEATHER_PROFILES.find((w) => w.id === weatherId) || WEATHER_PROFILES[0];
@@ -122,128 +161,12 @@ export default function MapPage() {
     return getRoadCondition(road).tone === filterTone;
   });
 
-  useEffect(() => {
-    let active = true;
-
-    async function setupMap() {
-      try {
-        const leafletMod = await import('leaflet');
-        const L = leafletMod.default || leafletMod;
-
-        if (!active || !mapRef.current) return;
-
-        if (!mapInstanceRef.current) {
-          const map = L.map(mapRef.current, {
-            center: NUB_KAWLA_CENTER,
-            zoom: 15,
-            minZoom: 11,
-            maxZoom: 18,
-          });
-
-          // Google-like clean street tiles (Carto Voyager / OSM) covering all of Dhaka
-          L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-            attribution: '&copy; OpenStreetMap &copy; CARTO',
-            subdomains: 'abcd',
-            maxZoom: 19,
-          }).addTo(map);
-
-          layerGroupRef.current = L.layerGroup().addTo(map);
-          mapInstanceRef.current = map;
-
-          setTimeout(() => {
-            if (mapInstanceRef.current) {
-              mapInstanceRef.current.invalidateSize();
-            }
-          }, 150);
-        }
-
-        const group = layerGroupRef.current;
-        if (!group) return;
-        group.clearLayers();
-
-        // NUB Permanent Campus marker (opposite Kawla Jame Masjid)
-        const nubMarker = L.circleMarker(NUB_KAWLA_CENTER, {
-          radius: 10,
-          color: '#1e1b4b',
-          weight: 3,
-          fillColor: '#4f46e5',
-          fillOpacity: 0.95,
-        }).addTo(group);
-
-        nubMarker.bindPopup(
-          '<strong>NUB Permanent Campus</strong><br/>Kawla (Opposite Kawla Jame Masjid)'
-        );
-
-        // Colored demo road polylines (Good = Green, Construction = Orange, Bad = Red, Water = Blue)
-        visibleRoads.forEach((road) => {
-          const cond = getRoadCondition(road);
-          const isSelected = selectedRoad.id === road.id;
-
-          const line = L.polyline(road.coords, {
-            color: cond.color,
-            weight: isSelected ? 8 : 6,
-            opacity: 0.92,
-          }).addTo(group);
-
-          line.bindPopup(
-            `<strong>${road.name}</strong><br/>Status: <b>${cond.label}</b><br/>${cond.desc}`
-          );
-
-          line.on('click', () => {
-            setSelectedRoad(road);
-          });
-
-          const marker = L.circleMarker(road.pin, {
-            radius: isSelected ? 8 : 6,
-            color: '#ffffff',
-            weight: 2,
-            fillColor: cond.color,
-            fillOpacity: 1,
-          }).addTo(group);
-
-          marker.bindPopup(
-            `<strong>${road.name}</strong><br/>${cond.label}`
-          );
-
-          marker.on('click', () => {
-            setSelectedRoad(road);
-          });
-        });
-      } catch {
-        // Fallback UI remains usable if tile/leaflet script is blocked
-      }
-    }
-
-    setupMap();
-
-    return () => {
-      active = false;
-    };
-  }, [weatherId, filterTone, selectedRoad]);
-
-  useEffect(() => {
-    return () => {
-      if (mapInstanceRef.current) {
-        mapInstanceRef.current.remove();
-        mapInstanceRef.current = null;
-      }
-    };
-  }, []);
-
-  const focusNubKawla = () => {
-    setSelectedRoad(DEMO_ROADS[0]);
-    if (mapInstanceRef.current) {
-      mapInstanceRef.current.setView(NUB_KAWLA_CENTER, 15, { animate: true });
-    }
-  };
-
-  const focusFullDhaka = () => {
-    if (mapInstanceRef.current) {
-      mapInstanceRef.current.fitBounds(DHAKA_BOUNDS, { padding: [15, 15] });
-    }
-  };
-
   const activeCondition = getRoadCondition(selectedRoad);
+
+  const transformOrigin =
+    zoomLevel > 1
+      ? `${selectedRoad.pinX}% ${selectedRoad.pinY}%`
+      : '50% 50%';
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
@@ -265,14 +188,17 @@ export default function MapPage() {
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
-              onClick={focusNubKawla}
+              onClick={() => {
+                setSelectedRoad(DEMO_ROADS[0]);
+                setZoomLevel(1.4);
+              }}
               className="px-3.5 py-2.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-xs font-bold transition"
             >
               NUB Kawla & Ashkona
             </button>
             <button
               type="button"
-              onClick={focusFullDhaka}
+              onClick={() => setZoomLevel(1)}
               className="px-3.5 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-bold transition"
             >
               Full Dhaka View
@@ -355,15 +281,157 @@ export default function MapPage() {
         {/* Map + Road List */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div className="lg:col-span-2 bg-white rounded-3xl p-4 border border-slate-200/80 shadow-sm">
-            <div
-              ref={mapRef}
-              className="h-[450px] w-full rounded-2xl overflow-hidden border border-slate-200 bg-slate-100 z-0"
-            />
-            <p className="text-[11px] text-slate-500 mt-2.5 px-1">
-              Full Dhaka street map is active — zoom out for all of Dhaka or click colored road lines/pins around NUB Permanent Campus (Kawla) & Ashkona.
-            </p>
+            <div className="relative h-[460px] w-full rounded-2xl overflow-hidden border border-slate-300 bg-[#f2efe9] select-none">
+              {/* Zoomable Google-Style Dhaka Street Map Surface */}
+              <div
+                className="w-full h-full transition-transform duration-300 ease-out"
+                style={{
+                  transform: `scale(${zoomLevel})`,
+                  transformOrigin,
+                }}
+              >
+                <svg
+                  className="w-full h-full"
+                  viewBox="0 0 100 100"
+                  preserveAspectRatio="none"
+                >
+                  {/* Base Dhaka Urban Land */}
+                  <rect x="0" y="0" width="100" height="100" fill="#f2efe9" />
+
+                  {/* Green Parks / Cantonment / River-edge Zones */}
+                  <polygon points="4,8 28,6 30,32 6,34" fill="#d8ecd0" />
+                  <polygon points="74,8 96,10 95,38 72,36" fill="#d8ecd0" />
+                  <polygon points="8,62 32,64 30,94 6,92" fill="#e2ebd8" />
+                  <polygon points="70,66 96,68 95,95 68,94" fill="#d8ecd0" />
+
+                  {/* Subtle Water / Lake / Canal Accent */}
+                  <path
+                    d="M 86 2 Q 82 48 89 98"
+                    stroke="#a8d5f7"
+                    strokeWidth="2.8"
+                    fill="none"
+                  />
+
+                  {/* Background Dhaka City Streets (Uttara, Airport, Nikunja, Kuril, Khilkhet, Dhaka South) */}
+                  <g stroke="#ffffff" strokeWidth="1.2" fill="none" opacity="0.95">
+                    <path d="M 10 18 L 85 20 M 12 36 L 85 38 M 10 54 L 85 56 M 12 76 L 85 78 M 12 88 L 85 90" />
+                    <path d="M 20 8 L 22 92 M 36 8 L 38 92 M 66 8 L 68 92 M 78 8 L 80 92" />
+                  </g>
+
+                  {/* Main Arterial Highways across Dhaka (Google yellow/amber style) */}
+                  <path
+                    d="M 48 4 L 48 34 L 54 56 L 52 96"
+                    stroke="#f9ab00"
+                    strokeWidth="2.2"
+                    fill="none"
+                    opacity="0.7"
+                  />
+                  <path
+                    d="M 18 52 L 88 54"
+                    stroke="#f9ab00"
+                    strokeWidth="1.8"
+                    fill="none"
+                    opacity="0.55"
+                  />
+
+                  {/* Colored Demo Road Condition Segments (Valo vs Kharap) */}
+                  {visibleRoads.map((road) => {
+                    const cond = getRoadCondition(road);
+                    const isSelected = selectedRoad.id === road.id;
+                    return (
+                      <path
+                        key={road.id}
+                        d={road.path}
+                        stroke={cond.color}
+                        strokeWidth={isSelected ? '3.4' : '2.4'}
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        fill="none"
+                        className="cursor-pointer"
+                        onClick={() => setSelectedRoad(road)}
+                      />
+                    );
+                  })}
+                </svg>
+
+                {/* Dhaka Area Labels */}
+                <span className="absolute top-[11%] left-[14%] px-2 py-0.5 rounded bg-white/85 text-[10px] font-bold text-slate-600 border border-slate-200">
+                  Uttara · Dhaka North
+                </span>
+                <span className="absolute top-[11%] right-[16%] px-2 py-0.5 rounded bg-white/85 text-[10px] font-bold text-slate-600 border border-slate-200">
+                  Kuril · Purbachal Side
+                </span>
+                <span className="absolute top-[41%] left-[56%] px-2 py-0.5 rounded bg-indigo-900/90 text-[10px] font-bold text-white shadow-xs">
+                  NUB Campus · Kawla Jame Masjid
+                </span>
+                <span className="absolute top-[63%] left-[20%] px-2 py-0.5 rounded bg-white/85 text-[10px] font-bold text-slate-700 border border-slate-200">
+                  Ashkona
+                </span>
+                <span className="absolute bottom-[14%] left-[44%] px-2 py-0.5 rounded bg-white/85 text-[10px] font-bold text-slate-600 border border-slate-200">
+                  Khilkhet · Nikunja · Central Dhaka
+                </span>
+
+                {/* Interactive Road Condition Pins */}
+                {visibleRoads.map((road) => {
+                  const cond = getRoadCondition(road);
+                  const active = selectedRoad.id === road.id;
+                  return (
+                    <button
+                      key={road.id}
+                      type="button"
+                      onClick={() => setSelectedRoad(road)}
+                      style={{ left: `${road.pinX}%`, top: `${road.pinY}%` }}
+                      className={`-translate-x-1/2 -translate-y-1/2 absolute px-2 py-0.5 rounded-full text-[10px] font-extrabold shadow-sm border transition cursor-pointer ${
+                        active
+                          ? 'bg-slate-900 text-white border-white scale-110 z-20'
+                          : 'bg-white text-slate-900 border-slate-300 z-10'
+                      }`}
+                    >
+                      <span
+                        className="inline-block w-2 h-2 rounded-full mr-1"
+                        style={{ backgroundColor: cond.color }}
+                      />
+                      {road.id === 'nub-kawla-stretch'
+                        ? 'NUB Kawla'
+                        : road.name.split(' ')[0]}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Top-Right Zoom Controls */}
+              <div className="absolute top-3 right-3 flex flex-col gap-1.5 z-30">
+                <button
+                  type="button"
+                  onClick={() => setZoomLevel((z) => Math.min(1.8, Number((z + 0.2).toFixed(2))))}
+                  className="w-8 h-8 rounded-lg bg-white hover:bg-slate-100 text-slate-800 font-bold text-sm shadow border border-slate-300"
+                  title="Zoom In"
+                >
+                  +
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setZoomLevel((z) => Math.max(1, Number((z - 0.2).toFixed(2))))}
+                  className="w-8 h-8 rounded-lg bg-white hover:bg-slate-100 text-slate-800 font-bold text-sm shadow border border-slate-300"
+                  title="Zoom Out"
+                >
+                  −
+                </button>
+              </div>
+
+              {/* Bottom Info Strip */}
+              <div className="absolute bottom-3 left-3 right-3 bg-white/95 rounded-xl px-3.5 py-2 border border-slate-200 shadow-xs flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-700 z-30">
+                <span>
+                  <strong>Full Dhaka Map:</strong> Focus on NUB Permanent Campus (Kawla) & Ashkona
+                </span>
+                <span className="font-bold" style={{ color: activeCondition.color }}>
+                  {weather.label} · {activeCondition.label}
+                </span>
+              </div>
+            </div>
           </div>
 
+          {/* Right Column: Demo Roads List + Details */}
           <div className="space-y-4">
             <div className="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-sm space-y-3">
               <h2 className="text-sm font-extrabold uppercase tracking-wider text-slate-700">
@@ -379,9 +447,7 @@ export default function MapPage() {
                       type="button"
                       onClick={() => {
                         setSelectedRoad(road);
-                        if (mapInstanceRef.current) {
-                          mapInstanceRef.current.setView(road.pin, 16, { animate: true });
-                        }
+                        setZoomLevel(1.4);
                       }}
                       className={`w-full text-left p-3 rounded-2xl border transition ${
                         active
