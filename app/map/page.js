@@ -6,8 +6,8 @@ import Link from 'next/link';
 const NUB_CAMPUS_CENTER = [23.8548, 90.4095];
 
 const ZONE_BOUNDS = [
-  [23.8435, 90.3995], // Ashkona / South-West
-  [23.8655, 90.4195], // Kawla / North-East
+  [23.8435, 90.3995],
+  [23.8655, 90.4195],
 ];
 
 const CORRIDORS = [
@@ -19,7 +19,7 @@ const CORRIDORS = [
     coords: [23.8548, 90.4095],
     status: 'Moderate Flow',
     color: '#4f46e5',
-    note: 'Core campus road opposite Kawla Jame Masjid; busy during peak class arrival, departure, and prayer hours.',
+    note: 'Core campus stretch opposite Kawla Jame Masjid; busy during peak class and prayer hours.',
   },
   {
     id: 'kawla-bazar-airport-road',
@@ -29,7 +29,7 @@ const CORRIDORS = [
     coords: [23.8586, 90.4068],
     status: 'Busy / Watch',
     color: '#d97706',
-    note: 'High commuter and local transport activity connecting upper Kawla toward the main highway approach.',
+    note: 'High commuter and local transport activity connecting upper Kawla toward the main approach.',
   },
   {
     id: 'ashkona-kawla-link-road',
@@ -49,7 +49,7 @@ const CORRIDORS = [
     coords: [23.8478, 90.4075],
     status: 'Moderate Flow',
     color: '#2563eb',
-    note: 'Primary internal link road across Ashkona used by daily commuters, rickshaws, and local vans.',
+    note: 'Primary internal link road across Ashkona used by daily commuters and local transport.',
   },
   {
     id: 'kawla-walking-lane',
@@ -59,7 +59,7 @@ const CORRIDORS = [
     coords: [23.8559, 90.4126],
     status: 'Walkable / Narrow',
     color: '#7c3aed',
-    note: 'Neighborhood walking lane and shortcut path used by students and local pedestrians.',
+    note: 'Neighborhood walking lane and shortcut path used by students and pedestrians.',
   },
   {
     id: 'ashkona-walking-path',
@@ -80,7 +80,7 @@ export default function MapPage() {
   const [filterType, setFilterType] = useState('All');
   const [rainSimActive, setRainSimActive] = useState(false);
   const [routeMode, setRouteMode] = useState('fastest');
-  const [mapError, setMapError] = useState('');
+  const [mapReady, setMapReady] = useState(false);
 
   const filteredCorridors =
     filterType === 'All'
@@ -92,8 +92,8 @@ export default function MapPage() {
 
     async function initMap() {
       try {
-        const L = (await import('leaflet')).default;
-        await import('leaflet/dist/leaflet.css');
+        const leafletModule = await import('leaflet');
+        const L = leafletModule.default || leafletModule;
 
         if (!isMounted || !mapContainerRef.current) return;
 
@@ -105,7 +105,7 @@ export default function MapPage() {
         const map = L.map(mapContainerRef.current, {
           center: NUB_CAMPUS_CENTER,
           zoom: 15,
-          minZoom: 14,
+          minZoom: 13,
           maxZoom: 19,
         });
 
@@ -114,18 +114,14 @@ export default function MapPage() {
           maxZoom: 19,
         }).addTo(map);
 
-        // Full Ashkona & Kawla Pilot Zone Box
         L.rectangle(ZONE_BOUNDS, {
           color: '#4f46e5',
           weight: 2,
           dashArray: '5, 6',
           fillColor: '#6366f1',
           fillOpacity: 0.05,
-        })
-          .addTo(map)
-          .bindPopup('<strong>Pilot Zone</strong><br/>Ashkona & Kawla Coverage Area');
+        }).addTo(map);
 
-        // NUB Permanent Campus Marker
         const campusMarker = L.circleMarker(NUB_CAMPUS_CENTER, {
           radius: 11,
           color: '#312e81',
@@ -138,7 +134,6 @@ export default function MapPage() {
           '<strong>NUB Permanent Campus</strong><br/>Kawla (Opposite Kawla Jame Masjid)'
         );
 
-        // Main & Link Roads Line
         const mainAndLinkCoords = CORRIDORS.slice(0, 4).map((c) => c.coords);
         L.polyline(mainAndLinkCoords, {
           color: rainSimActive ? '#0284c7' : '#4f46e5',
@@ -146,7 +141,6 @@ export default function MapPage() {
           opacity: 0.75,
         }).addTo(map);
 
-        // Walking Paths / Goli Line
         const walkingCoords = CORRIDORS.slice(4).map((c) => c.coords);
         L.polyline(walkingCoords, {
           color: rainSimActive ? '#0d9488' : '#7c3aed',
@@ -155,7 +149,6 @@ export default function MapPage() {
           opacity: 0.8,
         }).addTo(map);
 
-        // Corridor Markers
         CORRIDORS.forEach((corridor) => {
           const marker = L.circleMarker(corridor.coords, {
             radius: corridor.type.includes('Walking') ? 7 : 9,
@@ -166,9 +159,7 @@ export default function MapPage() {
           }).addTo(map);
 
           marker.bindPopup(
-            `<strong>${corridor.name}</strong><br/>${corridor.type} · ${corridor.area}<br/>Status: ${
-              rainSimActive ? 'Rain / Water Watch' : corridor.status
-            }`
+            `<strong>${corridor.name}</strong><br/>${corridor.type} · ${corridor.area}`
           );
 
           marker.on('click', () => {
@@ -176,11 +167,16 @@ export default function MapPage() {
           });
         });
 
+        setTimeout(() => {
+          if (mapInstanceRef.current) {
+            mapInstanceRef.current.invalidateSize();
+          }
+        }, 200);
+
         mapInstanceRef.current = map;
-      } catch (err) {
-        if (isMounted) {
-          setMapError('Map could not load right now. Please check your connection or Leaflet package.');
-        }
+        if (isMounted) setMapReady(true);
+      } catch {
+        if (isMounted) setMapReady(false);
       }
     }
 
@@ -303,16 +299,16 @@ export default function MapPage() {
 
         {/* Map + Corridor List */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div className="lg:col-span-2 bg-white rounded-3xl p-4 border border-slate-200/80 shadow-sm">
-            {mapError ? (
-              <div className="h-[460px] rounded-2xl bg-slate-100 flex items-center justify-center p-6 text-center text-sm text-slate-600">
-                {mapError}
+          <div className="lg:col-span-2 bg-white rounded-3xl p-4 border border-slate-200/80 shadow-sm relative">
+            <div
+              ref={mapContainerRef}
+              className="h-[460px] w-full rounded-2xl overflow-hidden z-0 bg-slate-100"
+            />
+            {!mapReady && (
+              <div className="mt-3 rounded-2xl bg-indigo-50/70 border border-indigo-100 p-3.5 text-xs text-slate-700">
+                <strong>Active Pilot Coordinates:</strong> NUB Permanent Campus (Kawla, opposite Kawla Jame Masjid) —{' '}
+                <span className="font-mono">23.8548° N, 90.4095° E</span>. Select any route on the right to inspect status and corridor details.
               </div>
-            ) : (
-              <div
-                ref={mapContainerRef}
-                className="h-[460px] w-full rounded-2xl overflow-hidden z-0"
-              />
             )}
           </div>
 
