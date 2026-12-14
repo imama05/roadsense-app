@@ -34,7 +34,7 @@ const ROADS_DATA = [
     category: 'Campus & Main Stretch',
     area: 'Kawla, Dhaka',
     x: 54,
-    y: 42,
+    y: 44,
     clearObostha: 'Clear / Normal Flow',
     rainObostha: 'Slow / Damp Stretch',
     heavyObostha: 'Heavy Slowdown / Watch',
@@ -45,8 +45,8 @@ const ROADS_DATA = [
     name: 'Kawla Bazar – Airport Approach Road',
     category: 'Main Road',
     area: 'Kawla',
-    x: 40,
-    y: 24,
+    x: 41,
+    y: 23,
     clearObostha: 'Busy / Steady Flow',
     rainObostha: 'Congested / Wet Road',
     heavyObostha: 'Traffic Jam / Runoff',
@@ -57,7 +57,7 @@ const ROADS_DATA = [
     name: 'Ashkona – Kawla Connector Link Road',
     category: 'Link Road',
     area: 'Ashkona – Kawla',
-    x: 65,
+    x: 64,
     y: 62,
     clearObostha: 'Smooth Link Flow',
     rainObostha: 'Moderate / Wet',
@@ -70,7 +70,7 @@ const ROADS_DATA = [
     category: 'Link Road',
     area: 'Ashkona',
     x: 44,
-    y: 78,
+    y: 80,
     clearObostha: 'Moderate Flow',
     rainObostha: 'Slower / Slippery',
     heavyObostha: 'Waterlogging Risk',
@@ -82,7 +82,7 @@ const ROADS_DATA = [
     category: 'Walking Road / Goli',
     area: 'Kawla Inner Zone',
     x: 74,
-    y: 35,
+    y: 34,
     clearObostha: 'Walkable / Open',
     rainObostha: 'Damp / Narrow Path',
     heavyObostha: 'Slippery / Check Water',
@@ -93,8 +93,8 @@ const ROADS_DATA = [
     name: 'Ashkona Walking Lane & Goli',
     category: 'Walking Road / Goli',
     area: 'Ashkona Inner Zone',
-    x: 28,
-    y: 65,
+    x: 27,
+    y: 66,
     clearObostha: 'Walkable / Normal',
     rainObostha: 'Patchy Dampness',
     heavyObostha: 'Waterlogged Goli Risk',
@@ -239,39 +239,72 @@ export default function MapPage() {
 
         {/* Map + Rastar Obostha */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Interactive Corridor Map */}
+          {/* Google-Map Style Street Surface */}
           <div className="lg:col-span-2 bg-white rounded-3xl p-4 border border-slate-200/80 shadow-sm">
-            <div className="relative h-[430px] w-full rounded-2xl bg-gradient-to-br from-emerald-50 via-sky-50 to-indigo-100 border border-slate-200 overflow-hidden">
-              <div
-                className="absolute inset-0 opacity-30"
-                style={{
-                  backgroundImage:
-                    'linear-gradient(to right, #94a3b8 1px, transparent 1px), linear-gradient(to bottom, #94a3b8 1px, transparent 1px)',
-                  backgroundSize: '36px 36px',
-                }}
-              />
-
+            <div className="relative h-[440px] w-full rounded-2xl bg-[#f3efe6] border border-slate-300 overflow-hidden select-none">
               <svg
                 className="absolute inset-0 w-full h-full pointer-events-none"
                 viewBox="0 0 100 100"
                 preserveAspectRatio="none"
               >
-                <polyline
-                  points="40,24 54,42 65,62 44,78"
+                {/* City Blocks & Park Surface */}
+                <rect x="0" y="0" width="100" height="100" fill="#f3efe6" />
+                <polygon points="8,12 36,10 34,36 10,34" fill="#e6edd8" />
+                <polygon points="62,14 92,16 90,42 64,38" fill="#dcead5" />
+                <polygon points="14,52 38,54 36,88 12,86" fill="#e8e2d5" />
+                <polygon points="60,54 88,56 86,88 58,86" fill="#e4e9d8" />
+
+                {/* Minor Goli / Local Streets (White with grey border) */}
+                <path
+                  d="M 12 28 L 88 30 M 22 10 L 24 90 M 76 12 L 74 90 M 15 72 L 85 70"
+                  stroke="#cbd5e1"
+                  strokeWidth="2.4"
                   fill="none"
-                  stroke={weatherId === 'heavy_rain' ? '#0284c7' : '#4f46e5'}
-                  strokeWidth="1.3"
-                  strokeDasharray="2,1.5"
                 />
-                <polyline
-                  points="74,35 54,42 28,65"
+                <path
+                  d="M 12 28 L 88 30 M 22 10 L 24 90 M 76 12 L 74 90 M 15 72 L 85 70"
+                  stroke="#ffffff"
+                  strokeWidth="1.5"
                   fill="none"
+                />
+
+                {/* Main Corridor Road (Warm amber/yellow arterial road like Google Maps) */}
+                <path
+                  d="M 41 23 L 54 44 L 64 62 L 44 80"
+                  stroke="#d97706"
+                  strokeWidth="3.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  fill="none"
+                />
+                <path
+                  d="M 41 23 L 54 44 L 64 62 L 44 80"
+                  stroke={weatherId === 'heavy_rain' ? '#38bdf8' : '#fde047'}
+                  strokeWidth="2.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  fill="none"
+                />
+
+                {/* Walking Lanes / Goli Connector */}
+                <path
+                  d="M 74 34 L 54 44 L 27 66"
                   stroke="#7c3aed"
-                  strokeWidth="1"
-                  strokeDasharray="1.5,1.5"
+                  strokeWidth="1.5"
+                  strokeDasharray="2.2,1.6"
+                  fill="none"
                 />
               </svg>
 
+              {/* Street Surface Labels */}
+              <span className="absolute top-3 left-3 px-2 py-0.5 rounded bg-white/85 text-[10px] font-bold text-slate-600 border border-slate-200">
+                Ashkona Sector
+              </span>
+              <span className="absolute top-3 right-3 px-2 py-0.5 rounded bg-white/85 text-[10px] font-bold text-slate-600 border border-slate-200">
+                Kawla · Opposite Kawla Jame Masjid
+              </span>
+
+              {/* Clickable Corridor Pins */}
               {visibleRoads.map((road) => {
                 const active = selectedRoad.id === road.id;
                 return (
@@ -280,10 +313,10 @@ export default function MapPage() {
                     type="button"
                     onClick={() => setSelectedRoad(road)}
                     style={{ left: `${road.x}%`, top: `${road.y}%` }}
-                    className={`-translate-x-1/2 -translate-y-1/2 absolute px-3 py-1.5 rounded-full text-[11px] font-bold shadow-sm border transition cursor-pointer ${
+                    className={`-translate-x-1/2 -translate-y-1/2 absolute px-2.5 py-1 rounded-full text-[11px] font-bold shadow-md border transition cursor-pointer ${
                       active
                         ? 'bg-indigo-700 text-white border-white scale-105 z-20'
-                        : 'bg-white text-slate-900 border-slate-300 hover:border-indigo-500 z-10'
+                        : 'bg-white text-slate-900 border-slate-300 hover:border-indigo-600 z-10'
                     }`}
                   >
                     {road.category === 'Campus & Main Stretch'
@@ -293,7 +326,8 @@ export default function MapPage() {
                 );
               })}
 
-              <div className="absolute bottom-3 left-3 right-3 bg-white/95 rounded-xl px-3.5 py-2 border border-slate-200 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-700">
+              {/* Bottom Status Strip */}
+              <div className="absolute bottom-3 left-3 right-3 bg-white/95 rounded-xl px-3.5 py-2 border border-slate-200 shadow-xs flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-700">
                 <span>
                   <strong>Selected:</strong> {selectedRoad.name}
                 </span>
