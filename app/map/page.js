@@ -1,244 +1,144 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import Link from 'next/link';
 
-const NUB_CAMPUS_CENTER = [23.8548, 90.4095];
-
-const ZONE_BOUNDS = [
-  [23.8435, 90.3995],
-  [23.8655, 90.4195],
-];
-
-const WEATHER_MODES = [
+const WEATHER_OPTIONS = [
   {
     id: 'clear',
     label: 'Clear / Dry',
     temp: '29°C',
-    condition: 'Dry & Clear Sky',
-    impact: 'Normal road grip; walking lanes and link roads mostly dry.',
+    status: 'Dry & Normal',
+    summary: 'Road surface is dry; main roads, link roads, and walking lanes are mostly clear.',
   },
   {
     id: 'drizzle',
-    label: 'Light Drizzle',
+    label: 'Light Rain',
     temp: '26°C',
-    condition: 'Light Rain & Damp Surface',
-    impact: 'Slightly slippery main/link roads; check low goli spots for dampness.',
+    status: 'Wet & Slightly Slippery',
+    summary: 'Light rain makes road surfaces damp and slows down peak movement around Kawla & Ashkona.',
   },
   {
     id: 'heavy_rain',
     label: 'Heavy Rain',
     temp: '24°C',
-    condition: 'Heavy Shower & Runoff Watch',
-    impact: 'Higher waterlogging risk on low walking lanes and congested stretches; prefer safer/walkable checks.',
+    status: 'Waterlogging Watch',
+    summary: 'Heavy rain increases water accumulation risk on low walking lanes/goli and busy stretches.',
   },
 ];
 
-const CORRIDORS = [
+const ROADS_DATA = [
   {
-    id: 'nub-kawla-masjid',
+    id: 'nub-campus-kawla',
     name: 'NUB Permanent Campus & Kawla Jame Masjid',
-    type: 'Campus & Main Stretch',
+    category: 'Campus & Main Stretch',
     area: 'Kawla, Dhaka',
-    coords: [23.8548, 90.4095],
-    pos: { x: 54, y: 42 },
-    baseStatus: 'Moderate Flow',
-    rainStatus: 'Busy & Damp',
-    heavyStatus: 'Slow / Water Watch',
-    color: '#4f46e5',
-    note: 'Opposite Kawla Jame Masjid in Kawla; busy during class and prayer timings.',
+    x: 54,
+    y: 42,
+    clearObostha: 'Clear / Normal Flow',
+    rainObostha: 'Slow / Damp Stretch',
+    heavyObostha: 'Heavy Slowdown / Watch',
+    details: 'Opposite Kawla Jame Masjid in Kawla; core student and commuter point.',
   },
   {
-    id: 'kawla-bazar-airport-road',
+    id: 'kawla-bazar-road',
     name: 'Kawla Bazar – Airport Approach Road',
-    type: 'Main Road',
+    category: 'Main Road',
     area: 'Kawla',
-    coords: [23.8586, 90.4068],
-    pos: { x: 42, y: 24 },
-    baseStatus: 'Busy / Watch',
-    rainStatus: 'Slow / Slippery',
-    heavyStatus: 'Congested / Runoff',
-    color: '#d97706',
-    note: 'Main road corridor in Kawla with heavy commuter movement.',
+    x: 40,
+    y: 24,
+    clearObostha: 'Busy / Steady Flow',
+    rainObostha: 'Congested / Wet Road',
+    heavyObostha: 'Traffic Jam / Runoff',
+    details: 'Main road corridor in Kawla with heavy daily transport.',
   },
   {
-    id: 'ashkona-kawla-link-road',
+    id: 'ashkona-kawla-link',
     name: 'Ashkona – Kawla Connector Link Road',
-    type: 'Link Road',
+    category: 'Link Road',
     area: 'Ashkona – Kawla',
-    coords: [23.8514, 90.4115],
-    pos: { x: 64, y: 60 },
-    baseStatus: 'Clear / Normal',
-    rainStatus: 'Moderate Flow',
-    heavyStatus: 'Check Drainage',
-    color: '#059669',
-    note: 'Link road connecting Ashkona and Kawla around the NUB campus area.',
+    x: 65,
+    y: 62,
+    clearObostha: 'Smooth Link Flow',
+    rainObostha: 'Moderate / Wet',
+    heavyObostha: 'Drainage Watch',
+    details: 'Key link road connecting Ashkona and Kawla near NUB Campus.',
   },
   {
     id: 'ashkona-main-link',
-    name: 'Ashkona Main Link Corridor',
-    type: 'Link Road',
+    name: 'Ashkona Main Link Road',
+    category: 'Link Road',
     area: 'Ashkona',
-    coords: [23.8478, 90.4075],
-    pos: { x: 45, y: 78 },
-    baseStatus: 'Moderate Flow',
-    rainStatus: 'Slower Flow',
-    heavyStatus: 'Waterlogging Risk',
-    color: '#2563eb',
-    note: 'Main link road inside Ashkona used by local commuters.',
+    x: 44,
+    y: 78,
+    clearObostha: 'Moderate Flow',
+    rainObostha: 'Slower / Slippery',
+    heavyObostha: 'Waterlogging Risk',
+    details: 'Primary internal link road across Ashkona.',
   },
   {
-    id: 'kawla-walking-lane',
-    name: 'Kawla Inner Footpath & Walking Lane',
-    type: 'Walking Road / Goli',
+    id: 'kawla-walking-goli',
+    name: 'Kawla Walking Lane & Goli',
+    category: 'Walking Road / Goli',
     area: 'Kawla Inner Zone',
-    coords: [23.8559, 90.4126],
-    pos: { x: 72, y: 36 },
-    baseStatus: 'Walkable / Narrow',
-    rainStatus: 'Damp / Narrow',
-    heavyStatus: 'Avoid / Slippery',
-    color: '#7c3aed',
-    note: 'Walking lane / goli in Kawla used by students and pedestrians.',
+    x: 74,
+    y: 35,
+    clearObostha: 'Walkable / Open',
+    rainObostha: 'Damp / Narrow Path',
+    heavyObostha: 'Slippery / Check Water',
+    details: 'Pedestrian walking lane / goli used around Kawla and campus.',
   },
   {
-    id: 'ashkona-walking-path',
-    name: 'Ashkona Goli & Pedestrian Path',
-    type: 'Walking Road / Goli',
+    id: 'ashkona-walking-goli',
+    name: 'Ashkona Walking Lane & Goli',
+    category: 'Walking Road / Goli',
     area: 'Ashkona Inner Zone',
-    coords: [23.8496, 90.4046],
-    pos: { x: 30, y: 68 },
-    baseStatus: 'Clear Footpath',
-    rainStatus: 'Patchy Water',
-    heavyStatus: 'Waterlogged Goli',
-    color: '#db2777',
-    note: 'Walking lane / goli in Ashkona; useful to check before walking in rain.',
+    x: 28,
+    y: 65,
+    clearObostha: 'Walkable / Normal',
+    rainObostha: 'Patchy Dampness',
+    heavyObostha: 'Waterlogged Goli Risk',
+    details: 'Inner walking lane / goli in Ashkona; check before walking during rain.',
   },
 ];
 
 export default function MapPage() {
-  const mapContainerRef = useRef(null);
-  const mapInstanceRef = useRef(null);
-
-  const [selectedCorridor, setSelectedCorridor] = useState(CORRIDORS[0]);
-  const [filterType, setFilterType] = useState('All');
+  const [selectedRoad, setSelectedRoad] = useState(ROADS_DATA[0]);
+  const [selectedCategory, setSelectedCategory] = useState('All');
   const [weatherId, setWeatherId] = useState('clear');
-  const [routeMode, setRouteMode] = useState('fastest');
-  const [liveLeafletActive, setLiveLeafletActive] = useState(false);
+  const [priority, setPriority] = useState('fastest');
 
-  const activeWeather =
-    WEATHER_MODES.find((w) => w.id === weatherId) || WEATHER_MODES[0];
+  const currentWeather =
+    WEATHER_OPTIONS.find((item) => item.id === weatherId) || WEATHER_OPTIONS[0];
 
-  const getRoadStatus = (corridor) => {
-    if (weatherId === 'heavy_rain') return corridor.heavyStatus;
-    if (weatherId === 'drizzle') return corridor.rainStatus;
-    return corridor.baseStatus;
+  const getObostha = (road) => {
+    if (weatherId === 'heavy_rain') return road.heavyObostha;
+    if (weatherId === 'drizzle') return road.rainObostha;
+    return road.clearObostha;
   };
 
-  const filteredCorridors =
-    filterType === 'All'
-      ? CORRIDORS
-      : CORRIDORS.filter((item) => item.type === filterType);
-
-  useEffect(() => {
-    let isMounted = true;
-
-    async function initLeaflet() {
-      try {
-        const leafletModule = await import('leaflet');
-        const L = leafletModule.default || leafletModule;
-
-        if (!isMounted || !mapContainerRef.current) return;
-
-        if (mapInstanceRef.current) {
-          mapInstanceRef.current.remove();
-          mapInstanceRef.current = null;
-        }
-
-        const map = L.map(mapContainerRef.current, {
-          center: NUB_CAMPUS_CENTER,
-          zoom: 15,
-          minZoom: 13,
-          maxZoom: 19,
-        });
-
-        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-          attribution: '&copy; OpenStreetMap contributors',
-          maxZoom: 19,
-        }).addTo(map);
-
-        L.rectangle(ZONE_BOUNDS, {
-          color: '#4f46e5',
-          weight: 2,
-          dashArray: '5, 6',
-          fillColor: '#6366f1',
-          fillOpacity: 0.05,
-        }).addTo(map);
-
-        CORRIDORS.forEach((corridor) => {
-          const marker = L.circleMarker(corridor.coords, {
-            radius: corridor.type.includes('Walking') ? 7 : 9,
-            color: '#1e293b',
-            weight: 2,
-            fillColor: corridor.color,
-            fillOpacity: 0.92,
-          }).addTo(map);
-
-          marker.bindPopup(
-            `<strong>${corridor.name}</strong><br/>${corridor.type} · ${getRoadStatus(corridor)}`
-          );
-
-          marker.on('click', () => {
-            setSelectedCorridor(corridor);
-          });
-        });
-
-        setTimeout(() => {
-          if (mapInstanceRef.current) {
-            mapInstanceRef.current.invalidateSize();
-          }
-        }, 200);
-
-        mapInstanceRef.current = map;
-        if (isMounted) setLiveLeafletActive(true);
-      } catch {
-        if (isMounted) setLiveLeafletActive(false);
-      }
-    }
-
-    initLeaflet();
-
-    return () => {
-      isMounted = false;
-      if (mapInstanceRef.current) {
-        mapInstanceRef.current.remove();
-        mapInstanceRef.current = null;
-      }
-    };
-  }, [weatherId]);
-
-  const handleSelectCorridor = (corridor) => {
-    setSelectedCorridor(corridor);
-    if (mapInstanceRef.current) {
-      mapInstanceRef.current.setView(corridor.coords, 17, { animate: true });
-    }
-  };
+  const visibleRoads =
+    selectedCategory === 'All'
+      ? ROADS_DATA
+      : ROADS_DATA.filter((r) => r.category === selectedCategory);
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
-        {/* Top Header */}
+        {/* Header */}
         <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
             <span className="text-xs font-extrabold uppercase tracking-wider text-indigo-600">
-              Map · Weather · Rastar Obostha (Ashkona & Kawla)
+              1. Map · 2. Weather · 3. Rastar Obostha
             </span>
             <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1">
-              Ashkona & Kawla Corridor Map & Road Status
+              Ashkona & Kawla Corridor Map
             </h1>
             <p className="text-sm text-slate-600 mt-1">
-              Centered on NUB Permanent Campus (opposite Kawla Jame Masjid), covering main roads, link roads, and walking lanes/goli.
+              NUB Permanent Campus (opposite Kawla Jame Masjid), Ashkona & Kawla main roads, link roads, and walking lanes/goli.
             </p>
           </div>
+
           <div className="flex flex-wrap gap-2.5">
             <Link
               href="/"
@@ -255,24 +155,24 @@ export default function MapPage() {
           </div>
         </div>
 
-        {/* Step 2: Weather Status Bar */}
+        {/* Weather Section */}
         <div className="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-sm flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
           <div className="space-y-1">
             <div className="flex items-center gap-2 flex-wrap">
               <span className="text-xs font-extrabold uppercase tracking-wider text-sky-700">
-                Weather Status · Kawla & Ashkona
+                Weather (Kawla & Ashkona)
               </span>
               <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-sky-100 text-sky-900">
-                {activeWeather.temp} · {activeWeather.condition}
+                {currentWeather.temp} · {currentWeather.status}
               </span>
             </div>
             <p className="text-xs sm:text-sm text-slate-600">
-              {activeWeather.impact}
+              {currentWeather.summary}
             </p>
           </div>
 
           <div className="flex flex-wrap gap-2 shrink-0">
-            {WEATHER_MODES.map((w) => (
+            {WEATHER_OPTIONS.map((w) => (
               <button
                 key={w.id}
                 type="button"
@@ -289,138 +189,135 @@ export default function MapPage() {
           </div>
         </div>
 
-        {/* Filter & Route Priority */}
+        {/* Filter & Priority Bar */}
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
           <div className="flex flex-wrap gap-2">
             {['All', 'Campus & Main Stretch', 'Main Road', 'Link Road', 'Walking Road / Goli'].map(
-              (category) => (
+              (cat) => (
                 <button
-                  key={category}
+                  key={cat}
                   type="button"
-                  onClick={() => setFilterType(category)}
+                  onClick={() => setSelectedCategory(cat)}
                   className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition ${
-                    filterType === category
+                    selectedCategory === cat
                       ? 'bg-indigo-600 text-white border-indigo-600'
                       : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
                   }`}
                 >
-                  {category}
+                  {cat}
                 </button>
               )
             )}
           </div>
 
           <div className="flex items-center gap-2">
-            <span className="text-xs font-bold text-slate-500">Route Priority:</span>
-            {[
-              { id: 'fastest', label: 'Fastest' },
-              { id: 'safer_walk', label: 'Safer / Walkable' },
-            ].map((mode) => (
-              <button
-                key={mode.id}
-                type="button"
-                onClick={() => setRouteMode(mode.id)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
-                  routeMode === mode.id
-                    ? 'bg-slate-900 text-white border-slate-900'
-                    : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
-                }`}
-              >
-                {mode.label}
-              </button>
-            ))}
+            <span className="text-xs font-bold text-slate-500">Priority:</span>
+            <button
+              type="button"
+              onClick={() => setPriority('fastest')}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
+                priority === 'fastest'
+                  ? 'bg-slate-900 text-white border-slate-900'
+                  : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
+              }`}
+            >
+              Fastest
+            </button>
+            <button
+              type="button"
+              onClick={() => setPriority('walkable')}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
+                priority === 'walkable'
+                  ? 'bg-slate-900 text-white border-slate-900'
+                  : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
+              }`}
+            >
+              Safer / Walkable
+            </button>
           </div>
         </div>
 
-        {/* Step 1 & Step 3: Map + Rastar Obostha */}
+        {/* Map + Rastar Obostha */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div className="lg:col-span-2 bg-white rounded-3xl p-4 border border-slate-200/80 shadow-sm space-y-3">
-            {/* Always-visible Interactive Corridor Canvas */}
-            <div className="relative h-[380px] w-full rounded-2xl bg-gradient-to-br from-emerald-50 via-sky-50 to-indigo-50 border border-slate-200 overflow-hidden">
-              {/* Grid lines */}
+          {/* Interactive Corridor Map */}
+          <div className="lg:col-span-2 bg-white rounded-3xl p-4 border border-slate-200/80 shadow-sm">
+            <div className="relative h-[430px] w-full rounded-2xl bg-gradient-to-br from-emerald-50 via-sky-50 to-indigo-100 border border-slate-200 overflow-hidden">
               <div
-                className="absolute inset-0 opacity-35"
+                className="absolute inset-0 opacity-30"
                 style={{
                   backgroundImage:
-                    'linear-gradient(to right, #cbd5e1 1px, transparent 1px), linear-gradient(to bottom, #cbd5e1 1px, transparent 1px)',
+                    'linear-gradient(to right, #94a3b8 1px, transparent 1px), linear-gradient(to bottom, #94a3b8 1px, transparent 1px)',
                   backgroundSize: '36px 36px',
                 }}
               />
 
-              {/* Main & Link Road lines */}
-              <svg className="absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 100 100" preserveAspectRatio="none">
+              <svg
+                className="absolute inset-0 w-full h-full pointer-events-none"
+                viewBox="0 0 100 100"
+                preserveAspectRatio="none"
+              >
                 <polyline
-                  points="42,24 54,42 64,60 45,78"
+                  points="40,24 54,42 65,62 44,78"
                   fill="none"
                   stroke={weatherId === 'heavy_rain' ? '#0284c7' : '#4f46e5'}
-                  strokeWidth="1.2"
+                  strokeWidth="1.3"
                   strokeDasharray="2,1.5"
                 />
                 <polyline
-                  points="72,36 54,42 30,68"
+                  points="74,35 54,42 28,65"
                   fill="none"
                   stroke="#7c3aed"
-                  strokeWidth="0.9"
+                  strokeWidth="1"
                   strokeDasharray="1.5,1.5"
                 />
               </svg>
 
-              {/* Clickable Corridor Nodes */}
-              {filteredCorridors.map((c) => {
-                const isSelected = selectedCorridor.id === c.id;
+              {visibleRoads.map((road) => {
+                const active = selectedRoad.id === road.id;
                 return (
                   <button
-                    key={c.id}
+                    key={road.id}
                     type="button"
-                    onClick={() => handleSelectCorridor(c)}
-                    style={{ left: `${c.pos.x}%`, top: `${c.pos.y}%` }}
-                    className={`-translate-x-1/2 -translate-y-1/2 absolute px-2.5 py-1 rounded-full text-[11px] font-bold shadow-sm border transition cursor-pointer ${
-                      isSelected
+                    onClick={() => setSelectedRoad(road)}
+                    style={{ left: `${road.x}%`, top: `${road.y}%` }}
+                    className={`-translate-x-1/2 -translate-y-1/2 absolute px-3 py-1.5 rounded-full text-[11px] font-bold shadow-sm border transition cursor-pointer ${
+                      active
                         ? 'bg-indigo-700 text-white border-white scale-105 z-20'
                         : 'bg-white text-slate-900 border-slate-300 hover:border-indigo-500 z-10'
                     }`}
                   >
-                    {c.type === 'Campus & Main Stretch'
+                    {road.category === 'Campus & Main Stretch'
                       ? 'NUB Campus · Kawla'
-                      : c.name.split(' ')[0] + ' (' + c.type.split(' ')[0] + ')'}
+                      : `${road.name.split(' ')[0]} · ${road.category.split(' ')[0]}`}
                   </button>
                 );
               })}
 
-              <div className="absolute bottom-3 left-3 right-3 bg-white/95 backdrop-blur-xs rounded-xl px-3.5 py-2 border border-slate-200 flex items-center justify-between text-[11px] text-slate-700">
+              <div className="absolute bottom-3 left-3 right-3 bg-white/95 rounded-xl px-3.5 py-2 border border-slate-200 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-700">
                 <span>
-                  <strong>Zone:</strong> Ashkona & Kawla (Opposite Kawla Jame Masjid)
+                  <strong>Selected:</strong> {selectedRoad.name}
                 </span>
-                <span className="font-semibold text-indigo-700">
-                  Weather: {activeWeather.label}
+                <span className="font-bold text-indigo-700">
+                  Weather: {currentWeather.label} · {getObostha(selectedRoad)}
                 </span>
               </div>
             </div>
-
-            {/* Optional Leaflet container when tiles load */}
-            <div
-              ref={mapContainerRef}
-              className={`w-full rounded-2xl overflow-hidden border border-slate-200 transition-all ${
-                liveLeafletActive ? 'h-48 opacity-100' : 'h-0 opacity-0 pointer-events-none border-0'
-              }`}
-            />
           </div>
 
-          {/* Right Column: Rastar Obostha List + Selected Road Details */}
+          {/* Rastar Obostha List + Details */}
           <div className="space-y-4">
             <div className="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-sm space-y-3">
               <h2 className="text-sm font-extrabold uppercase tracking-wider text-slate-700">
-                Rastar Obostha (Road Condition)
+                Rastar Obostha
               </h2>
               <div className="max-h-[250px] overflow-y-auto pr-1 space-y-2">
-                {filteredCorridors.map((corridor) => {
-                  const active = selectedCorridor.id === corridor.id;
-                  const currentObostha = getRoadStatus(corridor);
+                {visibleRoads.map((road) => {
+                  const active = selectedRoad.id === road.id;
                   return (
                     <button
-                      key={corridor.id}
+                      key={road.id}
                       type="button"
-                      onClick={() => handleSelectCorridor(corridor)}
+                      onClick={() => setSelectedRoad(road)}
                       className={`w-full text-left p-3 rounded-2xl border transition ${
                         active
                           ? 'bg-indigo-50 border-indigo-300'
@@ -428,14 +325,14 @@ export default function MapPage() {
                       }`}
                     >
                       <div className="text-xs font-extrabold text-slate-900">
-                        {corridor.name}
+                        {road.name}
                       </div>
                       <div className="flex items-center justify-between mt-1 gap-2">
                         <span className="text-[11px] text-slate-500">
-                          {corridor.type} · {corridor.area}
+                          {road.category} · {road.area}
                         </span>
                         <span className="text-[11px] font-bold text-indigo-700 shrink-0">
-                          {currentObostha}
+                          {getObostha(road)}
                         </span>
                       </div>
                     </button>
@@ -446,20 +343,18 @@ export default function MapPage() {
 
             <div className="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-sm space-y-2">
               <span className="text-[11px] font-extrabold uppercase tracking-wider text-indigo-600">
-                {selectedCorridor.type} · {activeWeather.label} ·{' '}
-                {routeMode === 'fastest' ? 'Fastest' : 'Safer / Walkable'}
+                {selectedRoad.category} · {currentWeather.label} ·{' '}
+                {priority === 'fastest' ? 'Fastest' : 'Safer / Walkable'}
               </span>
               <h3 className="text-base font-extrabold text-slate-900">
-                {selectedCorridor.name}
+                {selectedRoad.name}
               </h3>
               <p className="text-xs font-bold text-slate-800">
-                Rastar Obostha: <span className="text-indigo-700">{getRoadStatus(selectedCorridor)}</span>
+                Rastar Obostha:{' '}
+                <span className="text-indigo-700">{getObostha(selectedRoad)}</span>
               </p>
               <p className="text-xs text-slate-600 leading-relaxed">
-                {selectedCorridor.note}
-              </p>
-              <p className="text-[11px] text-slate-500 pt-2 border-t border-slate-100 leading-relaxed">
-                Focused on Ashkona & Kawla around NUB Permanent Campus, with optional photo/video or community links when reporting.
+                {selectedRoad.details}
               </p>
             </div>
           </div>
