@@ -405,7 +405,7 @@ export default function HomePage() {
         </div>
 
         <div className="mx-auto mt-8 max-w-7xl border-t border-white/15 pt-5 text-center text-xs text-[#BCC8BD]">
-          © {new Date().getFullYear()} RoadSense · Nexora Forge. All rights reserved.
+          &copy; {new Date().getFullYear()} RoadSense &middot; Nexora Forge. All rights reserved.
         </div>
       </footer>
     </main>
