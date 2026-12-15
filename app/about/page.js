@@ -1,7 +1,5 @@
 'use client';
 
-import Navbar from '@/components/Navbar';
-
 const TEAM_MEMBERS = [
   {
     name: 'Madiha Haider Imama',
@@ -20,8 +18,6 @@ const TEAM_MEMBERS = [
 export default function AboutPage() {
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
-      <Navbar />
-
       <main className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-10">
         <section className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/80 shadow-xs space-y-4">
           <span className="text-xs font-extrabold uppercase tracking-wider text-indigo-600">
