@@ -1,269 +1,178 @@
 'use client';
 
+import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import Navbar from '@/components/Navbar';
 
 export default function HomePage() {
+  const router = useRouter();
+  const [searchText, setSearchText] = useState('');
+
+  const handleSearch = (e) => {
+    e.preventDefault();
+    const q = searchText.trim();
+    router.push(q ? `/map?q=${encodeURIComponent(q)}` : '/map');
+  };
+
   return (
-    <div className="min-h-screen bg-gradient-to-b from-indigo-50/70 via-white to-slate-50 text-slate-900">
-      <style jsx>{`
-        @keyframes driveCar {
+    <div className="min-h-screen bg-gradient-to-b from-slate-50 via-indigo-50/25 to-white text-slate-900 flex flex-col">
+      <style jsx global>{`
+        @keyframes fadeSlideUp {
           0% {
-            transform: translateX(-20px);
+            opacity: 0;
+            transform: translateY(18px);
+          }
+          100% {
+            opacity: 1;
+            transform: translateY(0);
+          }
+        }
+        @keyframes gentleFloat {
+          0%, 100% {
+            transform: translateY(0px);
           }
           50% {
-            transform: translateX(135px);
-          }
-          100% {
-            transform: translateX(-20px);
+            transform: translateY(-8px);
           }
         }
-        @keyframes moveDash {
-          0% {
-            background-position: 0 0;
-          }
-          100% {
-            background-position: -48px 0;
-          }
+        .animate-fade-up {
+          animation: fadeSlideUp 0.7s ease-out forwards;
         }
-        .animate-car {
-          animation: driveCar 5.5s ease-in-out infinite;
+        .animate-fade-up-delay {
+          opacity: 0;
+          animation: fadeSlideUp 0.75s ease-out 0.16s forwards;
         }
-        .road-stripes {
-          background-image: repeating-linear-gradient(
-            90deg,
-            #facc15 0px,
-            #facc15 20px,
-            transparent 20px,
-            transparent 36px
-          );
-          background-size: 36px 4px;
-          animation: moveDash 1.2s linear infinite;
+        .animate-float-card {
+          animation: gentleFloat 4.8s ease-in-out infinite;
         }
       `}</style>
 
-      {/* Hero + Animated Road & Car */}
-      <section className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-12">
-        <div className="bg-white rounded-3xl p-8 md:p-10 shadow-sm border border-slate-200/80 flex flex-col lg:flex-row items-center justify-between gap-8">
-          <div className="space-y-4 max-w-2xl">
-            <span className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full text-xs font-bold bg-indigo-100 text-indigo-800 border border-indigo-200">
-              ● ASHKONA & KAWLA · NUB PERMANENT CAMPUS
-            </span>
-            <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-slate-900 leading-tight">
-              RoadSense — Smart Road Condition Intelligence
-            </h1>
-            <p className="text-slate-600 text-base leading-relaxed">
-              Instant road condition awareness across Ashkona and Kawla around Northern University Bangladesh Permanent Campus (opposite Kawla Jame Masjid).
-            </p>
-            <div className="flex flex-wrap gap-3 pt-2">
-              <Link
-                href="/map"
-                className="px-5 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold transition shadow-sm"
-              >
-                Open Live Corridor Map →
-              </Link>
-              <Link
-                href="/report"
-                className="px-5 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-sm font-bold transition"
-              >
-                Submit Road Report
-              </Link>
-              <Link
-                href="/dashboard"
-                className="px-5 py-3 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-sm font-bold transition"
-              >
-                Moderator Console
-              </Link>
+      <Navbar />
+
+      <main className="flex-1 max-w-6xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-14 lg:py-24 flex flex-col justify-between gap-14">
+        {/* Clean Smart Hero Surface */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+          <div className="lg:col-span-7 space-y-6 animate-fade-up">
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-indigo-100 shadow-xs text-xs font-bold text-indigo-700">
+              <span className="w-2 h-2 rounded-full bg-indigo-600 animate-pulse" />
+              <span>Nexora Forge · RoadSense Platform</span>
             </div>
+
+            <div className="space-y-3">
+              <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-slate-950 leading-[1.15]">
+                Search Any Road. Know Its Condition.{' '}
+                <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-600 to-blue-600">
+                  Find a Better Way.
+                </span>
+              </h1>
+              <p className="text-base sm:text-lg font-semibold text-indigo-700">
+                “Know the Road. Choose the Better Way.”
+              </p>
+              <p className="text-sm sm:text-base text-slate-600 max-w-2xl leading-relaxed">
+                RoadSense helps you check road conditions across Dhaka, view verified past and current records, understand weather-related risks, and choose smarter routes before you travel.
+              </p>
+            </div>
+
+            {/* Search Bar + Explore Map */}
+            <form
+              onSubmit={handleSearch}
+              className="bg-white p-2 rounded-2xl border border-slate-200/90 shadow-md flex flex-col sm:flex-row gap-2 max-w-2xl"
+            >
+              <input
+                type="text"
+                value={searchText}
+                onChange={(e) => setSearchText(e.target.value)}
+                placeholder="Search any road or area in Dhaka..."
+                className="flex-1 px-4 py-3 text-sm text-slate-800 placeholder-slate-400 focus:outline-none rounded-xl"
+              />
+              <button
+                type="submit"
+                className="px-6 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold shadow-sm transition shrink-0"
+              >
+                Explore Map →
+              </button>
+            </form>
           </div>
 
-          {/* Road & Moving Car Animation */}
-          <div className="w-full max-w-xs shrink-0 space-y-2">
-            <div className="flex items-center justify-between text-[11px] font-bold text-slate-500 px-1">
-              <span>Ashkona</span>
-              <span className="text-indigo-700">NUB Kawla Corridor</span>
-            </div>
-
-            <div className="rounded-3xl bg-gradient-to-b from-sky-100 via-indigo-50 to-emerald-50 border border-slate-200 p-4 overflow-hidden shadow-xs">
-              <div className="text-[11px] font-bold text-indigo-800 mb-3 text-center">
-                Live Corridor Status Tracking
+          {/* Right Clean Smart Motion Visual */}
+          <div className="lg:col-span-5 animate-fade-up-delay">
+            <div className="animate-float-card bg-white rounded-3xl p-6 sm:p-7 border border-slate-200/90 shadow-xl space-y-5">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-extrabold uppercase tracking-wider text-indigo-600">
+                  How RoadSense Helps
+                </span>
+                <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
               </div>
 
-              {/* Road Track */}
-              <div className="relative h-20 rounded-2xl bg-slate-800 border-y-4 border-slate-600 flex items-center px-3 overflow-hidden">
-                {/* Center dashed line */}
-                <div className="w-full h-1 road-stripes opacity-90" />
-
-                {/* Moving Car */}
-                <div className="animate-car absolute left-2 top-3 flex flex-col items-center">
-                  <div className="w-14 h-7 rounded-t-xl bg-indigo-500 border border-indigo-300 flex items-center justify-center gap-1">
-                    <span className="w-3 h-2.5 rounded-xs bg-sky-200" />
-                    <span className="w-3 h-2.5 rounded-xs bg-sky-200" />
-                  </div>
-                  <div className="w-20 h-4 -mt-0.5 rounded-xl bg-indigo-600 border border-indigo-400 flex items-center justify-between px-2">
-                    <span className="w-3 h-3 rounded-full bg-slate-950 border-2 border-slate-300" />
-                    <span className="text-[8px] font-extrabold text-white tracking-tight">
-                      ROAD
-                    </span>
-                    <span className="w-3 h-3 rounded-full bg-slate-950 border-2 border-slate-300" />
-                  </div>
+              <div className="space-y-3.5 text-sm">
+                <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-100">
+                  <p className="font-extrabold text-slate-900">1. Search & Inspect</p>
+                  <p className="text-xs text-slate-600 mt-0.5">
+                    Check current street conditions and color-coded road status across Dhaka.
+                  </p>
                 </div>
-              </div>
 
-              <p className="text-[11px] text-slate-600 text-center mt-2.5">
-                Main roads, link roads & walking lanes
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Why We Built RoadSense */}
-      <section className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pb-12">
-        <div className="bg-white rounded-3xl p-8 border border-slate-200/80 shadow-sm space-y-5">
-          <div>
-            <span className="text-xs font-extrabold uppercase tracking-wider text-indigo-600">
-              Why We Built This App
-            </span>
-            <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1">
-              Instant Road Status Around Ashkona, Kawla & NUB Campus
-            </h2>
-          </div>
-
-          <p className="text-slate-600 text-sm sm:text-base leading-relaxed">
-            Commuters and students moving around Northern University Bangladesh Permanent Campus in Kawla (opposite Kawla Jame Masjid) and across Ashkona face sudden slowdowns, waterlogging, and route changes. Our goal is to provide fast, practical road condition awareness without forcing heavy photo or video uploads—while still allowing optional visual or community proof whenever available.
-          </p>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-1">
-            <div className="rounded-2xl bg-indigo-50/60 border border-indigo-100 p-4">
-              <h3 className="font-bold text-slate-900 text-sm">1. Instant Decision Support</h3>
-              <p className="text-xs text-slate-600 mt-1 leading-relaxed">
-                Helps commuters check current road conditions quickly before heading out through Kawla or Ashkona.
-              </p>
-            </div>
-            <div className="rounded-2xl bg-emerald-50/60 border border-emerald-100 p-4">
-              <h3 className="font-bold text-slate-900 text-sm">2. Local Corridor Pilot</h3>
-              <p className="text-xs text-slate-600 mt-1 leading-relaxed">
-                Focused specifically on NUB Permanent Campus, Kawla, Ashkona, link roads, and walking paths.
-              </p>
-            </div>
-            <div className="rounded-2xl bg-amber-50/60 border border-amber-100 p-4">
-              <h3 className="font-bold text-slate-900 text-sm">3. Optional Media & Community Input</h3>
-              <p className="text-xs text-slate-600 mt-1 leading-relaxed">
-                Keeps photo, video, and community post links optional so quick reporting stays effortless.
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Meet the Creators / Biography Section */}
-      <section className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pb-16">
-        <div className="bg-white rounded-3xl p-8 border border-slate-200/80 shadow-sm space-y-6">
-          <div>
-            <span className="text-xs font-extrabold uppercase tracking-wider text-indigo-600">
-              Meet the Creators · Team Nexora Forge
-            </span>
-            <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1">
-              Madiha Haider Imama & Umme Habiba
-            </h2>
-            <p className="text-slate-600 text-sm mt-1">
-              Computer Science & Engineering (CSE) students at Northern University Bangladesh (NUB).
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {/* Creator 1: Madiha Haider Imama */}
-            <div className="rounded-2xl border border-slate-200 bg-slate-50/60 p-6 space-y-4">
-              <div className="flex items-center gap-4">
-                <div className="w-16 h-16 rounded-full overflow-hidden border-2 border-indigo-500 bg-indigo-100 flex items-center justify-center shrink-0">
-                  <img
-                    src="/madiha.jpg"
-                    alt="Madiha Haider Imama"
-                    className="w-full h-full object-cover"
-                    onError={(e) => {
-                      e.currentTarget.style.display = 'none';
-                    }}
-                  />
-                  <span className="text-indigo-700 font-extrabold text-lg">MI</span>
+                <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-100">
+                  <p className="font-extrabold text-slate-900">2. Past History & Weather</p>
+                  <p className="text-xs text-slate-600 mt-0.5">
+                    Review verified history, photos, or strict Unknown status alongside weather risk.
+                  </p>
                 </div>
-                <div>
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <h3 className="text-lg font-extrabold text-slate-900">
-                      Madiha Haider Imama
-                    </h3>
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-800">
-                      CSE · NUB
-                    </span>
-                  </div>
-                  <p className="text-xs font-bold text-indigo-700 mt-0.5">
-                    Full-Stack Web & Data Systems Lead
+
+                <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-100">
+                  <p className="font-extrabold text-slate-900">3. Choose a Better Way</p>
+                  <p className="text-xs text-slate-600 mt-0.5">
+                    Compare travel modes and alternative routes before heading out.
                   </p>
                 </div>
               </div>
-
-              <p className="text-sm text-slate-600 leading-relaxed">
-                CSE student interested in web development, data management, SQL databases, Python-based project tasks, computer networking, and building practical software projects.
-              </p>
-
-              <div className="flex flex-wrap gap-2 pt-1">
-                {['Web Development', 'Data & SQL', 'Python', 'Networking & Projects'].map((skill) => (
-                  <span
-                    key={skill}
-                    className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700"
-                  >
-                    {skill}
-                  </span>
-                ))}
-              </div>
-            </div>
-
-            {/* Creator 2: Umme Habiba */}
-            <div className="rounded-2xl border border-slate-200 bg-slate-50/60 p-6 space-y-4">
-              <div className="flex items-center gap-4">
-                <div className="w-16 h-16 rounded-full overflow-hidden border-2 border-violet-500 bg-violet-100 flex items-center justify-center shrink-0">
-                  <img
-                    src="/habiba.jpg"
-                    alt="Umme Habiba"
-                    className="w-full h-full object-cover"
-                    onError={(e) => {
-                      e.currentTarget.style.display = 'none';
-                    }}
-                  />
-                  <span className="text-violet-700 font-extrabold text-lg">UH</span>
-                </div>
-                <div>
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <h3 className="text-lg font-extrabold text-slate-900">
-                      Umme Habiba
-                    </h3>
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-violet-100 text-violet-800">
-                      CSE · NUB
-                    </span>
-                  </div>
-                  <p className="text-xs font-bold text-violet-700 mt-0.5">
-                    UI/UX Design, Field Research & QA Lead
-                  </p>
-                </div>
-              </div>
-
-              <p className="text-sm text-slate-600 leading-relaxed">
-                CSE student focused on interface usability, system analysis, local field research across Ashkona and Kawla, database documentation, and software testing.
-              </p>
-
-              <div className="flex flex-wrap gap-2 pt-1">
-                {['UI/UX & Design', 'System Analysis', 'Field Research', 'QA & Testing'].map((skill) => (
-                  <span
-                    key={skill}
-                    className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700"
-                  >
-                    {skill}
-                  </span>
-                ))}
-              </div>
             </div>
           </div>
         </div>
-      </section>
+
+        {/* Clean Navigation Cards */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 animate-fade-up-delay">
+          <Link
+            href="/map"
+            className="bg-white rounded-2xl p-5 border border-slate-200/80 hover:border-indigo-300 shadow-xs hover:shadow-md transition"
+          >
+            <span className="text-[11px] font-extrabold text-indigo-600">02 · LIVE MAP</span>
+            <h2 className="text-base font-extrabold text-slate-900 mt-1">
+              Dhaka Road Map
+            </h2>
+            <p className="text-xs text-slate-600 mt-1">
+              Interactive map with 5-color road condition indicators.
+            </p>
+          </Link>
+
+          <Link
+            href="/history"
+            className="bg-white rounded-2xl p-5 border border-slate-200/80 hover:border-indigo-300 shadow-xs hover:shadow-md transition"
+          >
+            <span className="text-[11px] font-extrabold text-indigo-600">03 · ROAD HISTORY</span>
+            <h2 className="text-base font-extrabold text-slate-900 mt-1">
+              Past & Current Records
+            </h2>
+            <p className="text-xs text-slate-600 mt-1">
+              Verified road logs, duration, and Unknown fallback for missing data.
+            </p>
+          </Link>
+
+          <Link
+            href="/weather"
+            className="bg-white rounded-2xl p-5 border border-slate-200/80 hover:border-indigo-300 shadow-xs hover:shadow-md transition"
+          >
+            <span className="text-[11px] font-extrabold text-indigo-600">04 · WEATHER</span>
+            <h2 className="text-base font-extrabold text-slate-900 mt-1">
+              Weather & Rain Risk
+            </h2>
+            <p className="text-xs text-slate-600 mt-1">
+              Forecast risk alerts separated from ground road reports.
+            </p>
+          </Link>
+        </div>
+      </main>
     </div>
   );
 }
