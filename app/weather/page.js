@@ -24,7 +24,7 @@ function evaluateStreetByWeather(road, mode, rainMm, windKmh) {
       verdict: 'Bad / High Risk',
       detail:
         rain > 0
-          ? `Rain (${rain} mm) and road profile indicate high waterlogging or slick risk.`
+          ? `Heavy rain (${rain} mm) and road profile indicate high waterlogging or slick risk.`
           : 'High rain/flood alert active for this street.',
     };
   }
@@ -56,8 +56,7 @@ export default function WeatherPage() {
   const [weather, setWeather] = useState(null);
   const [roads, setRoads] = useState([]);
   const [weatherVisual, setWeatherVisual] = useState('sunny'); // 'sunny' | 'light_rain' | 'heavy_rain'
-  const [selectedRoadId, setSelectedRoadId] = useState('Custom');
-  const [customStreet, setCustomStreet] = useState('');
+  const [roadInput, setRoadInput] = useState('Custom');
   const [loading, setLoading] = useState(true);
 
   async function loadData() {
@@ -81,6 +80,11 @@ export default function WeatherPage() {
     loadData();
   }, []);
 
+  const roadSuggestions = useMemo(() => {
+    const names = roads.map((r) => r.name).filter(Boolean);
+    return ['Custom', ...Array.from(new Set(names))];
+  }, [roads]);
+
   const rainMm =
     weatherVisual === 'heavy_rain'
       ? Math.max(Number(weather?.rain ?? weather?.precipitation ?? 0), 32)
@@ -93,27 +97,26 @@ export default function WeatherPage() {
   const humidity = weather?.relative_humidity_2m ?? 58;
 
   const matchedRoad = useMemo(() => {
-    if (selectedRoadId !== 'Custom') {
-      return roads.find((r) => String(r.id) === String(selectedRoadId)) || null;
-    }
-    const q = customStreet.trim().toLowerCase();
-    if (!q) return null;
+    const q = roadInput.trim().toLowerCase();
+    if (!q || q === 'custom') return null;
     return (
       roads.find(
         (r) =>
+          (r.name || '').toLowerCase() === q ||
           (r.name || '').toLowerCase().includes(q) ||
           (r.area || '').toLowerCase().includes(q) ||
           (r.road_code || '').toLowerCase().includes(q)
       ) || null
     );
-  }, [selectedRoadId, customStreet, roads]);
+  }, [roadInput, roads]);
 
   const activeStreetName = useMemo(() => {
-    if (selectedRoadId !== 'Custom') {
-      return matchedRoad?.name || 'Selected Road';
+    const trimmed = roadInput.trim();
+    if (!trimmed || trimmed.toLowerCase() === 'custom') {
+      return 'Custom';
     }
-    return customStreet.trim() || 'Custom Street';
-  }, [selectedRoadId, customStreet, matchedRoad]);
+    return matchedRoad?.name || trimmed;
+  }, [roadInput, matchedRoad]);
 
   const streetEvaluation = useMemo(() => {
     return evaluateStreetByWeather(matchedRoad, weatherVisual, rainMm, windKmh);
@@ -144,9 +147,9 @@ export default function WeatherPage() {
 
   const conditionSub =
     weatherVisual === 'heavy_rain'
-      ? 'Heavy Downpour & Flood Alert'
+      ? 'Heavy Downpour & Thunderstorm Alert'
       : weatherVisual === 'light_rain'
-      ? 'Light Showers & Damp Breeze'
+      ? 'Light Showers from Cloud & Damp Breeze'
       : 'Bright Sunshine & Light Breeze';
 
   return (
@@ -161,13 +164,18 @@ export default function WeatherPage() {
           50% { transform: rotate(8deg) scale(1.06); }
         }
         @keyframes rainFall {
-          0% { transform: translateY(-16px); opacity: 0.2; }
+          0% { transform: translateY(-10px); opacity: 0.25; }
           50% { opacity: 0.9; }
-          100% { transform: translateY(85px); opacity: 0.1; }
+          100% { transform: translateY(88px); opacity: 0.1; }
         }
         @keyframes bloomPulse {
           0%, 100% { transform: scale(1); }
           50% { transform: scale(1.12); }
+        }
+        @keyframes thunderFlash {
+          0%, 84%, 100% { opacity: 0; transform: scale(1); }
+          87%, 93% { opacity: 1; transform: scale(1.12); }
+          90% { opacity: 0.2; transform: scale(0.96); }
         }
       `}</style>
 
@@ -228,12 +236,12 @@ export default function WeatherPage() {
                     : 'bg-white/20 text-white hover:bg-white/30'
                 }`}
               >
-                🌧️ ভারী বৃষ্টি / Heavy Rain
+                ⛈️ ভারী বৃষ্টি / Heavy Rain
               </button>
             </div>
           </div>
 
-          {weatherVisual === 'sunny' ? (
+          {weatherVisual === 'sunny' && (
             <div className="pointer-events-none absolute inset-0 overflow-hidden">
               <div
                 style={{ animation: 'floatSlow 6s ease-in-out infinite' }}
@@ -264,23 +272,55 @@ export default function WeatherPage() {
                 🌼
               </div>
             </div>
-          ) : (
+          )}
+
+          {weatherVisual === 'light_rain' && (
             <div className="pointer-events-none absolute inset-0 overflow-hidden">
-              {Array.from({ length: weatherVisual === 'heavy_rain' ? 18 : 9 }).map(
-                (_, idx) => (
-                  <span
-                    key={idx}
-                    style={{
-                      left: `${(idx * 9 + 6) % 94}%`,
-                      top: `${(idx * 13) % 45}%`,
-                      animation: `rainFall ${
-                        weatherVisual === 'heavy_rain' ? '0.75s' : '1.3s'
-                      } linear ${idx * 0.12}s infinite`,
-                    }}
-                    className="absolute w-0.5 h-4 rounded-full bg-white/80"
-                  />
-                )
-              )}
+              <div
+                style={{ animation: 'floatSlow 5s ease-in-out infinite' }}
+                className="absolute right-12 top-4 text-4xl"
+              >
+                ☁️
+              </div>
+              {Array.from({ length: 10 }).map((_, idx) => (
+                <span
+                  key={idx}
+                  style={{
+                    left: `${56 + ((idx * 4) % 36)}%`,
+                    top: '42px',
+                    animation: `rainFall 1.35s linear ${idx * 0.14}s infinite`,
+                  }}
+                  className="absolute w-0.5 h-3.5 rounded-full bg-sky-100/85"
+                />
+              ))}
+            </div>
+          )}
+
+          {weatherVisual === 'heavy_rain' && (
+            <div className="pointer-events-none absolute inset-0 overflow-hidden">
+              <div
+                style={{ animation: 'floatSlow 4s ease-in-out infinite' }}
+                className="absolute right-14 top-3 text-5xl"
+              >
+                ⛈️
+              </div>
+              <div
+                style={{ animation: 'thunderFlash 2.6s ease-in-out infinite' }}
+                className="absolute right-32 top-12 text-3xl text-amber-300"
+              >
+                ⚡
+              </div>
+              {Array.from({ length: 20 }).map((_, idx) => (
+                <span
+                  key={idx}
+                  style={{
+                    left: `${48 + ((idx * 3.5) % 48)}%`,
+                    top: '48px',
+                    animation: `rainFall 0.7s linear ${idx * 0.08}s infinite`,
+                  }}
+                  className="absolute w-0.5 h-4 rounded-full bg-white/90"
+                />
+              ))}
             </div>
           )}
         </div>
@@ -316,27 +356,20 @@ export default function WeatherPage() {
         </div>
 
         <div className="bg-white rounded-3xl p-6 border border-slate-200/80 space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <select
-              value={selectedRoadId}
-              onChange={(e) => setSelectedRoadId(e.target.value)}
-              className="rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs font-bold text-slate-800"
-            >
-              <option value="Custom">Custom</option>
-              {roads.map((r, idx) => (
-                <option key={r.id || idx} value={r.id}>
-                  {r.name}
-                </option>
-              ))}
-            </select>
-
+          <div>
             <input
               type="text"
-              value={customStreet}
-              onChange={(e) => setCustomStreet(e.target.value)}
+              list="weather-road-options"
+              value={roadInput}
+              onChange={(e) => setRoadInput(e.target.value)}
               placeholder="Custom"
-              className="sm:col-span-2 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs font-medium text-slate-900"
+              className="w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-900"
             />
+            <datalist id="weather-road-options">
+              {roadSuggestions.map((name, idx) => (
+                <option key={idx} value={name} />
+              ))}
+            </datalist>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
