@@ -23,6 +23,13 @@ function getReportMedia(report) {
   return [];
 }
 
+function getStreetKey(report) {
+  if (report?.road_id) return `id:${String(report.road_id).trim().toLowerCase()}`;
+  const title = (report?._roadTitle || report?.roads?.name || '').trim().toLowerCase();
+  if (title) return `name:${title}`;
+  return `single:${report?.id || Math.random()}`;
+}
+
 async function patchReportInSupabase(reportId, updates) {
   const { supabaseUrl, supabaseAnonKey } = supabaseConfig;
   const res = await fetch(`${supabaseUrl}/rest/v1/hazard_reports?id=eq.${reportId}`, {
@@ -50,12 +57,14 @@ export default function RoadHistoryPage() {
   const [customOverrides, setCustomOverrides] = useState({});
   const [loading, setLoading] = useState(true);
 
-  const [editingPairKey, setEditingPairKey] = useState(null);
+  const [editingId, setEditingId] = useState(null);
   const [editRoadTitle, setEditRoadTitle] = useState('');
   const [editBeforeHazard, setEditBeforeHazard] = useState('');
   const [editBeforeNote, setEditBeforeNote] = useState('');
   const [editAfterHazard, setEditAfterHazard] = useState('');
   const [editAfterNote, setEditAfterNote] = useState('');
+  const [editSingleHazard, setEditSingleHazard] = useState('');
+  const [editSingleNote, setEditSingleNote] = useState('');
   const [savingEdit, setSavingEdit] = useState(false);
 
   async function loadAll() {
@@ -104,37 +113,46 @@ export default function RoadHistoryPage() {
     );
   }, [enrichedReports, mode, customRoadName]);
 
-  const beforeAfterList = useMemo(() => {
+  const { sameStreetPairs, otherStreetsList } = useMemo(() => {
     const groups = new Map();
 
     for (const item of filteredReports) {
-      const key = item.road_id || item._roadTitle || 'general';
+      const key = getStreetKey(item);
       if (!groups.has(key)) groups.set(key, []);
       groups.get(key).push(item);
     }
 
     const pairs = [];
+    const others = [];
+
     for (const [key, list] of groups.entries()) {
-      if (list.length < 2) continue;
-
-      const latestAfter = list[0];
-      const previousBefore = list[1];
-
-      pairs.push({
-        key: String(key),
-        roadTitle: latestAfter._roadTitle || previousBefore._roadTitle || 'Road Corridor',
-        before: previousBefore,
-        after: latestAfter,
-        beforeMedia: getReportMedia(previousBefore),
-        afterMedia: getReportMedia(latestAfter),
-      });
+      if (list.length >= 2) {
+        const latestAfter = list[0];
+        const previousBefore = list[1];
+        pairs.push({
+          key: `pair:${key}`,
+          roadTitle: latestAfter._roadTitle || previousBefore._roadTitle || 'Road Corridor',
+          before: previousBefore,
+          after: latestAfter,
+          beforeMedia: getReportMedia(previousBefore),
+          afterMedia: getReportMedia(latestAfter),
+        });
+      } else {
+        const single = list[0];
+        others.push({
+          key: `other:${single.id || key}`,
+          roadTitle: single._roadTitle || 'Road Corridor',
+          report: single,
+          media: getReportMedia(single),
+        });
+      }
     }
 
-    return pairs;
+    return { sameStreetPairs: pairs, otherStreetsList: others };
   }, [filteredReports]);
 
-  function startEditing(pair) {
-    setEditingPairKey(pair.key);
+  function startEditingPair(pair) {
+    setEditingId(pair.key);
     setEditRoadTitle(pair.roadTitle);
     setEditBeforeHazard(pair.before._hazardType || '');
     setEditBeforeNote(pair.before._description || '');
@@ -142,7 +160,14 @@ export default function RoadHistoryPage() {
     setEditAfterNote(pair.after._description || '');
   }
 
-  async function saveEdit(pair) {
+  function startEditingSingle(item) {
+    setEditingId(item.key);
+    setEditRoadTitle(item.roadTitle);
+    setEditSingleHazard(item.report._hazardType || '');
+    setEditSingleNote(item.report._description || '');
+  }
+
+  async function savePairEdit(pair) {
     setSavingEdit(true);
     try {
       const nextOverrides = { ...customOverrides };
@@ -174,7 +199,33 @@ export default function RoadHistoryPage() {
       }
 
       setCustomOverrides(nextOverrides);
-      setEditingPairKey(null);
+      setEditingId(null);
+      await loadAll();
+    } catch (e) {
+      alert('Edit save failed: ' + (e.message || 'Unknown error'));
+    } finally {
+      setSavingEdit(false);
+    }
+  }
+
+  async function saveSingleEdit(item) {
+    setSavingEdit(true);
+    try {
+      const nextOverrides = { ...customOverrides };
+      if (item.report?.id) {
+        nextOverrides[item.report.id] = {
+          ...(nextOverrides[item.report.id] || {}),
+          roadTitle: editRoadTitle,
+          hazardType: editSingleHazard,
+          description: editSingleNote,
+        };
+        await patchReportInSupabase(item.report.id, {
+          hazard_type: editSingleHazard,
+          description: editSingleNote,
+        });
+      }
+      setCustomOverrides(nextOverrides);
+      setEditingId(null);
       await loadAll();
     } catch (e) {
       alert('Edit save failed: ' + (e.message || 'Unknown error'));
@@ -263,17 +314,17 @@ export default function RoadHistoryPage() {
 
         <section className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/80 shadow-xs space-y-5">
           <h2 className="text-lg font-extrabold text-slate-900">
-            Before & After Photos & Videos ({beforeAfterList.length})
+            Before & After Photos & Videos ({sameStreetPairs.length})
           </h2>
 
-          {beforeAfterList.length === 0 ? (
+          {sameStreetPairs.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500">
-              No Before & After pair yet.
+              No same-street Before & After pair yet.
             </div>
           ) : (
             <div className="space-y-5">
-              {beforeAfterList.map((pair) => {
-                const isEditing = editingPairKey === pair.key;
+              {sameStreetPairs.map((pair) => {
+                const isEditing = editingId === pair.key;
 
                 return (
                   <div
@@ -297,7 +348,7 @@ export default function RoadHistoryPage() {
                       {!isEditing ? (
                         <button
                           type="button"
-                          onClick={() => startEditing(pair)}
+                          onClick={() => startEditingPair(pair)}
                           className="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer"
                         >
                           Edit
@@ -307,14 +358,14 @@ export default function RoadHistoryPage() {
                           <button
                             type="button"
                             disabled={savingEdit}
-                            onClick={() => saveEdit(pair)}
+                            onClick={() => savePairEdit(pair)}
                             className="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer"
                           >
                             {savingEdit ? 'Saving...' : 'Save'}
                           </button>
                           <button
                             type="button"
-                            onClick={() => setEditingPairKey(null)}
+                            onClick={() => setEditingId(null)}
                             className="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-200 hover:bg-slate-300 text-slate-800 cursor-pointer"
                           >
                             Cancel
@@ -426,6 +477,125 @@ export default function RoadHistoryPage() {
                         )}
                       </div>
                     </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+
+        <section className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/80 shadow-xs space-y-5">
+          <h2 className="text-lg font-extrabold text-slate-900">
+            Other Streets Updates ({otherStreetsList.length})
+          </h2>
+
+          {otherStreetsList.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500">
+              No single-street updates.
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {otherStreetsList.map((item) => {
+                const isEditing = editingId === item.key;
+
+                return (
+                  <div
+                    key={item.key}
+                    className="rounded-2xl border border-slate-200 p-4 space-y-3 bg-slate-50/40"
+                  >
+                    <div className="flex items-center justify-between gap-3">
+                      {isEditing ? (
+                        <input
+                          type="text"
+                          value={editRoadTitle}
+                          onChange={(e) => setEditRoadTitle(e.target.value)}
+                          className="w-full max-w-md rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-sm font-bold text-slate-900"
+                        />
+                      ) : (
+                        <div className="text-sm font-extrabold text-slate-900">
+                          {item.roadTitle}
+                        </div>
+                      )}
+
+                      {!isEditing ? (
+                        <button
+                          type="button"
+                          onClick={() => startEditingSingle(item)}
+                          className="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer"
+                        >
+                          Edit
+                        </button>
+                      ) : (
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            disabled={savingEdit}
+                            onClick={() => saveSingleEdit(item)}
+                            className="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer"
+                          >
+                            {savingEdit ? 'Saving...' : 'Save'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setEditingId(null)}
+                            className="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-200 hover:bg-slate-300 text-slate-800 cursor-pointer"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="text-xs font-extrabold uppercase text-indigo-600">
+                      {isEditing ? editSingleHazard : item.report._hazardType}
+                    </div>
+
+                    {item.media.length > 0 && (
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                        {item.media.map((url, mIdx) =>
+                          isVideoUrl(url) ? (
+                            <video
+                              key={mIdx}
+                              src={url}
+                              controls
+                              className="w-full h-32 rounded-xl object-cover"
+                            />
+                          ) : (
+                            <img
+                              key={mIdx}
+                              src={url}
+                              alt="Street evidence"
+                              className="w-full h-32 rounded-xl object-cover"
+                            />
+                          )
+                        )}
+                      </div>
+                    )}
+
+                    {isEditing ? (
+                      <div className="space-y-2">
+                        <input
+                          type="text"
+                          value={editSingleHazard}
+                          onChange={(e) => setEditSingleHazard(e.target.value)}
+                          placeholder="Condition"
+                          className="w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs"
+                        />
+                        <textarea
+                          rows={2}
+                          value={editSingleNote}
+                          onChange={(e) => setEditSingleNote(e.target.value)}
+                          placeholder="Note"
+                          className="w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs"
+                        />
+                      </div>
+                    ) : (
+                      item.report._description && (
+                        <p className="text-xs text-slate-700">
+                          {item.report._description}
+                        </p>
+                      )
+                    )}
                   </div>
                 );
               })}
