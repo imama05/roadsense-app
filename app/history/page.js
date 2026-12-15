@@ -23,10 +23,33 @@ function getReportMedia(report) {
   return [];
 }
 
+function parseBracketedStreet(description = '') {
+  const match = String(description || '').match(/^\s*\[([^\]]+)\]\s*(.*)$/s);
+  if (!match) {
+    return { bracketStreet: '', cleanNote: String(description || '').trim() };
+  }
+  return {
+    bracketStreet: match[1].trim(),
+    cleanNote: match[2].trim(),
+  };
+}
+
+function formatBracketedDescription(streetName, note) {
+  const cleanStreet = String(streetName || '').trim();
+  const cleanNote = String(note || '').trim();
+  if (cleanStreet && cleanNote) return `[${cleanStreet}] ${cleanNote}`;
+  if (cleanStreet) return `[${cleanStreet}]`;
+  return cleanNote;
+}
+
 function getStreetKey(report) {
-  if (report?.road_id) return `id:${String(report.road_id).trim().toLowerCase()}`;
-  const title = (report?._roadTitle || report?.roads?.name || '').trim().toLowerCase();
-  if (title) return `name:${title}`;
+  const title = String(report?._roadTitle || '').trim().toLowerCase();
+  if (title && title !== 'road corridor') {
+    return `street:${title}`;
+  }
+  if (report?.road_id) {
+    return `road:${String(report.road_id).trim().toLowerCase()}`;
+  }
   return `single:${report?.id || Math.random()}`;
 }
 
@@ -52,8 +75,7 @@ async function patchReportInSupabase(reportId, updates) {
 export default function RoadHistoryPage() {
   const [roads, setRoads] = useState([]);
   const [reports, setReports] = useState([]);
-  const [mode, setMode] = useState('Custom');
-  const [customRoadName, setCustomRoadName] = useState('');
+  const [roadQuery, setRoadQuery] = useState('Custom');
   const [customOverrides, setCustomOverrides] = useState({});
   const [loading, setLoading] = useState(true);
 
@@ -82,26 +104,43 @@ export default function RoadHistoryPage() {
     loadAll();
   }, []);
 
+  const roadSuggestions = useMemo(() => {
+    const names = roads.map((r) => r.name).filter(Boolean);
+    return ['Custom', ...Array.from(new Set(names))];
+  }, [roads]);
+
   const enrichedReports = useMemo(() => {
     return reports.map((r) => {
       const ov = customOverrides[r.id] || {};
+      const parsed = parseBracketedStreet(r.description || '');
+      const derivedTitle =
+        ov.roadTitle ||
+        parsed.bracketStreet ||
+        r.roads?.name ||
+        'Road Corridor';
+
+      const derivedNote =
+        ov.description !== undefined
+          ? ov.description
+          : parsed.bracketStreet
+          ? parsed.cleanNote
+          : r.description || '';
+
       return {
         ...r,
-        _roadTitle: ov.roadTitle ?? r.roads?.name ?? 'Road Corridor',
+        _roadTitle: derivedTitle,
         _hazardType: ov.hazardType ?? r.hazard_type ?? 'damaged',
-        _description: ov.description ?? r.description ?? '',
+        _description: derivedNote,
       };
     });
   }, [reports, customOverrides]);
 
   const filteredReports = useMemo(() => {
-    const q = customRoadName.trim().toLowerCase();
+    const raw = roadQuery.trim();
+    const q = raw.toLowerCase();
 
     const base = enrichedReports.filter((r) => {
-      if (mode !== 'Custom' && String(r.road_id) !== String(mode)) {
-        return false;
-      }
-      if (!q) return true;
+      if (!q || q === 'custom') return true;
       const title = (r._roadTitle || '').toLowerCase();
       const area = (r.roads?.area || '').toLowerCase();
       const desc = (r._description || '').toLowerCase();
@@ -111,7 +150,7 @@ export default function RoadHistoryPage() {
     return [...base].sort(
       (a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0)
     );
-  }, [enrichedReports, mode, customRoadName]);
+  }, [enrichedReports, roadQuery]);
 
   const { sameStreetPairs, otherStreetsList } = useMemo(() => {
     const groups = new Map();
@@ -171,36 +210,53 @@ export default function RoadHistoryPage() {
     setSavingEdit(true);
     try {
       const nextOverrides = { ...customOverrides };
+      const nextReports = [...reports];
 
       if (pair.before?.id) {
+        const beforeDbDesc = formatBracketedDescription(editRoadTitle, editBeforeNote);
         nextOverrides[pair.before.id] = {
-          ...(nextOverrides[pair.before.id] || {}),
           roadTitle: editRoadTitle,
           hazardType: editBeforeHazard,
           description: editBeforeNote,
         };
         await patchReportInSupabase(pair.before.id, {
           hazard_type: editBeforeHazard,
-          description: editBeforeNote,
+          description: beforeDbDesc,
         });
+        const idx = nextReports.findIndex((r) => r.id === pair.before.id);
+        if (idx !== -1) {
+          nextReports[idx] = {
+            ...nextReports[idx],
+            hazard_type: editBeforeHazard,
+            description: beforeDbDesc,
+          };
+        }
       }
 
       if (pair.after?.id) {
+        const afterDbDesc = formatBracketedDescription(editRoadTitle, editAfterNote);
         nextOverrides[pair.after.id] = {
-          ...(nextOverrides[pair.after.id] || {}),
           roadTitle: editRoadTitle,
           hazardType: editAfterHazard,
           description: editAfterNote,
         };
         await patchReportInSupabase(pair.after.id, {
           hazard_type: editAfterHazard,
-          description: editAfterNote,
+          description: afterDbDesc,
         });
+        const idx = nextReports.findIndex((r) => r.id === pair.after.id);
+        if (idx !== -1) {
+          nextReports[idx] = {
+            ...nextReports[idx],
+            hazard_type: editAfterHazard,
+            description: afterDbDesc,
+          };
+        }
       }
 
       setCustomOverrides(nextOverrides);
+      setReports(nextReports);
       setEditingId(null);
-      await loadAll();
     } catch (e) {
       alert('Edit save failed: ' + (e.message || 'Unknown error'));
     } finally {
@@ -212,21 +268,32 @@ export default function RoadHistoryPage() {
     setSavingEdit(true);
     try {
       const nextOverrides = { ...customOverrides };
+      const nextReports = [...reports];
+
       if (item.report?.id) {
+        const singleDbDesc = formatBracketedDescription(editRoadTitle, editSingleNote);
         nextOverrides[item.report.id] = {
-          ...(nextOverrides[item.report.id] || {}),
           roadTitle: editRoadTitle,
           hazardType: editSingleHazard,
           description: editSingleNote,
         };
         await patchReportInSupabase(item.report.id, {
           hazard_type: editSingleHazard,
-          description: editSingleNote,
+          description: singleDbDesc,
         });
+        const idx = nextReports.findIndex((r) => r.id === item.report.id);
+        if (idx !== -1) {
+          nextReports[idx] = {
+            ...nextReports[idx],
+            hazard_type: editSingleHazard,
+            description: singleDbDesc,
+          };
+        }
       }
+
       setCustomOverrides(nextOverrides);
+      setReports(nextReports);
       setEditingId(null);
-      await loadAll();
     } catch (e) {
       alert('Edit save failed: ' + (e.message || 'Unknown error'));
     } finally {
@@ -251,27 +318,20 @@ export default function RoadHistoryPage() {
             </Link>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <select
-              value={mode}
-              onChange={(e) => setMode(e.target.value)}
-              className="rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs font-bold text-slate-800"
-            >
-              <option value="Custom">Custom</option>
-              {roads.map((r, idx) => (
-                <option key={r.id || idx} value={r.id}>
-                  {r.name}
-                </option>
-              ))}
-            </select>
-
+          <div>
             <input
               type="text"
-              value={customRoadName}
-              onChange={(e) => setCustomRoadName(e.target.value)}
+              list="road-history-options"
+              value={roadQuery}
+              onChange={(e) => setRoadQuery(e.target.value)}
               placeholder="Custom"
-              className="sm:col-span-2 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs font-medium text-slate-900"
+              className="w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-900"
             />
+            <datalist id="road-history-options">
+              {roadSuggestions.map((name, idx) => (
+                <option key={idx} value={name} />
+              ))}
+            </datalist>
           </div>
         </div>
 
