@@ -24,6 +24,7 @@ function isVideoUrl(url = '') {
 export default function ReportPage() {
   const [roads, setRoads] = useState([]);
   const [selectedRoadId, setSelectedRoadId] = useState('');
+  const [customRoadName, setCustomRoadName] = useState('');
   const [hazardType, setHazardType] = useState('damaged');
   const [severity, setSeverity] = useState('medium');
   const [reporterName, setReporterName] = useState('');
@@ -46,6 +47,8 @@ export default function ReportPage() {
     if (Array.isArray(roadList) && roadList.length > 0) {
       setRoads(roadList);
       setSelectedRoadId((prev) => prev || roadList[0].id);
+    } else {
+      setSelectedRoadId((prev) => prev || 'custom');
     }
     if (Array.isArray(reportList)) {
       setReports(reportList);
@@ -76,13 +79,19 @@ export default function ReportPage() {
 
     try {
       const uploadedUrls = await uploadRoadMediaFiles(mediaFiles);
+      const isCustom = selectedRoadId === 'custom' || !selectedRoadId;
+      const trimmedCustomRoad = customRoadName.trim();
+      const finalDescription =
+        isCustom && trimmedCustomRoad
+          ? `[${trimmedCustomRoad}] ${note.trim()}`.trim()
+          : note.trim();
 
       const payload = {
-        ...(selectedRoadId ? { road_id: selectedRoadId } : {}),
+        ...(!isCustom ? { road_id: selectedRoadId } : {}),
         hazard_type: hazardType,
         severity,
         reporter_name: reporterName.trim() || 'Anonymous Commuter',
-        description: note.trim(),
+        description: finalDescription,
         source_type: 'user_report',
         ...(uploadedUrls.length > 0
           ? {
@@ -98,18 +107,15 @@ export default function ReportPage() {
         throw new Error(result.message);
       }
 
-      setStatusMsg(
-        uploadedUrls.length > 0
-          ? `রিপোর্ট এবং ${uploadedUrls.length}টি মিডিয়া ফাইল সফলভাবে সেভ হয়েছে!`
-          : 'রিপোর্ট সফলভাবে ডাটাবেসে সেভ হয়েছে!'
-      );
+      setStatusMsg('Submitted successfully.');
       setReporterName('');
       setNote('');
+      if (isCustom) setCustomRoadName('');
       setMediaFiles([]);
       setMediaPreviews([]);
       await loadData();
     } catch (err) {
-      setErrorMsg(err.message || 'সাবমিট করতে সমস্যা হয়েছে।');
+      setErrorMsg(err.message || 'Failed to submit report.');
     } finally {
       setSubmitting(false);
     }
@@ -121,15 +127,9 @@ export default function ReportPage() {
         <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/80 shadow-xs space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <span className="text-xs font-extrabold uppercase tracking-wider text-rose-600">
-                Ashkona & Kawla · NUB Campus Pilot
-              </span>
-              <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1">
+              <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900">
                 Submit Road Incident
               </h1>
-              <p className="text-sm text-slate-600 mt-1">
-                রাস্তার অবস্থা, একাধিক ছবি বা ভিডিও সাবমিট করলে তা সরাসরি Supabase ডাটাবেসে সেভ হবে।
-              </p>
             </div>
 
             <Link
@@ -141,8 +141,8 @@ export default function ReportPage() {
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-5">
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1.5">
+            <div className="space-y-3">
+              <label className="block text-xs font-bold text-slate-700">
                 Select Road / Link Road / Walking Path
               </label>
               <select
@@ -156,7 +156,18 @@ export default function ReportPage() {
                     {r.name} {r.area ? `(${r.area})` : ''}
                   </option>
                 ))}
+                <option value="custom">Custom</option>
               </select>
+
+              {selectedRoadId === 'custom' && (
+                <input
+                  type="text"
+                  value={customRoadName}
+                  onChange={(e) => setCustomRoadName(e.target.value)}
+                  placeholder="Custom road / link road / walking path"
+                  className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900"
+                />
+              )}
             </div>
 
             <div>
@@ -194,22 +205,22 @@ export default function ReportPage() {
                   onChange={(e) => setSeverity(e.target.value)}
                   className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-900"
                 >
-                  <option value="low">Low (Minor inconvenience)</option>
-                  <option value="medium">Medium (Moderate slowdown)</option>
-                  <option value="high">High (Severe blockage / hazard)</option>
-                  <option value="critical">Critical (Impassable / emergency)</option>
+                  <option value="low">Low</option>
+                  <option value="medium">Medium</option>
+                  <option value="high">High</option>
+                  <option value="critical">Critical</option>
                 </select>
               </div>
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                  Your Name / Handle (Optional)
+                  Your Name / Handle
                 </label>
                 <input
                   type="text"
                   value={reporterName}
                   onChange={(e) => setReporterName(e.target.value)}
-                  placeholder="e.g. Madiha Imama or Habiba"
+                  placeholder="Optional"
                   className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900"
                 />
               </div>
@@ -217,7 +228,7 @@ export default function ReportPage() {
 
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                Road Photos & Videos (Multiple allowed)
+                Photos & Videos
               </label>
               <input
                 type="file"
@@ -255,13 +266,13 @@ export default function ReportPage() {
 
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                Short Note (Optional)
+                Note
               </label>
               <textarea
                 rows={3}
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
-                placeholder="Quick note on traffic flow, waterlogging, or walking lane condition..."
+                placeholder="Optional"
                 className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900"
               />
             </div>
@@ -283,7 +294,7 @@ export default function ReportPage() {
               disabled={submitting}
               className="px-6 py-3 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-60 text-white text-sm font-extrabold transition cursor-pointer"
             >
-              {submitting ? 'Uploading & Saving...' : 'Submit Report'}
+              {submitting ? 'Submitting...' : 'Submit Report'}
             </button>
           </form>
         </div>
@@ -294,9 +305,7 @@ export default function ReportPage() {
           </h2>
 
           {reports.length === 0 ? (
-            <p className="text-sm text-slate-500">
-              এখনো কোনো রিপোর্ট পাওয়া যায়নি। প্রথম রিপোর্ট সাবমিট করে দেখো!
-            </p>
+            <p className="text-sm text-slate-500">No reports yet.</p>
           ) : (
             <div className="space-y-4">
               {reports.map((item) => {
@@ -317,14 +326,14 @@ export default function ReportPage() {
                         {item.hazard_type} · {item.severity} · {item.verification_status || 'pending'}
                       </div>
                       <h3 className="text-sm font-extrabold text-slate-900">
-                        {item.roads?.name || 'Road Corridor'}
+                        {item.roads?.name || 'Custom Road'}
                       </h3>
                       {item.description && (
                         <p className="text-xs text-slate-600">{item.description}</p>
                       )}
                       <p className="text-[11px] text-slate-400">
                         By {item.reporter_name || 'Anonymous'} ·{' '}
-                        {item.created_at ? new Date(item.created_at).toLocaleString() : 'Just now'}
+                        {item.created_at ? new Date(item.created_at).toLocaleString() : ''}
                       </p>
                     </div>
 
@@ -342,7 +351,7 @@ export default function ReportPage() {
                             <img
                               key={mIdx}
                               src={url}
-                              alt="Road evidence"
+                              alt="Evidence"
                               className="w-full h-32 rounded-xl object-cover border border-slate-200"
                             />
                           )
