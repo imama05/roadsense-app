@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   fetchRoads,
@@ -68,43 +68,6 @@ export default function ReportPage() {
     setMediaPreviews(previews);
   }
 
-  // Auto Before/After pairs when enough data exists for the same road
-  const beforeAfterPairs = useMemo(() => {
-    if (!Array.isArray(reports) || reports.length < 2) return [];
-
-    const byRoad = new Map();
-    const sortedAsc = [...reports].sort(
-      (a, b) => new Date(a.created_at || 0) - new Date(b.created_at || 0)
-    );
-
-    for (const rep of sortedAsc) {
-      const key = rep.road_id || rep.roads?.name || 'general';
-      if (!byRoad.has(key)) byRoad.set(key, []);
-      byRoad.get(key).push(rep);
-    }
-
-    const pairs = [];
-    for (const [, roadReports] of byRoad.entries()) {
-      if (roadReports.length < 2) continue;
-
-      const earliest = roadReports[0];
-      const latest = roadReports[roadReports.length - 1];
-
-      const hasChangedStatus = earliest.hazard_type !== latest.hazard_type;
-      const hasEnoughEvidence = roadReports.length >= 2;
-
-      if (hasEnoughEvidence && (hasChangedStatus || roadReports.length >= 3)) {
-        pairs.push({
-          roadName: latest.roads?.name || earliest.roads?.name || 'Road Corridor',
-          before: earliest,
-          after: latest,
-        });
-      }
-    }
-
-    return pairs;
-  }, [reports]);
-
   async function handleSubmit(e) {
     e.preventDefault();
     setErrorMsg('');
@@ -165,7 +128,7 @@ export default function ReportPage() {
                 Submit Road Incident
               </h1>
               <p className="text-sm text-slate-600 mt-1">
-                একাধিক ছবি বা ভিডিওসহ রিপোর্ট সাবমিট করুন; পর্যাপ্ত ডেটা থাকলে অটো Before vs After তৈরি হবে।
+                রাস্তার অবস্থা, একাধিক ছবি বা ভিডিও সাবমিট করলে তা সরাসরি Supabase ডাটাবেসে সেভ হবে।
               </p>
             </div>
 
@@ -324,102 +287,6 @@ export default function ReportPage() {
             </button>
           </form>
         </div>
-
-        {beforeAfterPairs.length > 0 && (
-          <section className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/80 shadow-xs space-y-5">
-            <div>
-              <span className="text-xs font-extrabold uppercase tracking-wider text-indigo-600">
-                Auto Timeline Comparison
-              </span>
-              <h2 className="text-lg font-extrabold text-slate-900 mt-0.5">
-                Before & After Road Comparisons ({beforeAfterPairs.length})
-              </h2>
-            </div>
-
-            <div className="space-y-5">
-              {beforeAfterPairs.map((pair, idx) => {
-                const beforeMedia =
-                  Array.isArray(pair.before.media_urls) && pair.before.media_urls.length > 0
-                    ? pair.before.media_urls[0]
-                    : pair.before.photo_url;
-
-                const afterMedia =
-                  Array.isArray(pair.after.media_urls) && pair.after.media_urls.length > 0
-                    ? pair.after.media_urls[0]
-                    : pair.after.photo_url;
-
-                return (
-                  <div
-                    key={idx}
-                    className="rounded-2xl border border-slate-200 p-4 space-y-3 bg-slate-50/50"
-                  >
-                    <div className="text-sm font-extrabold text-slate-900">
-                      {pair.roadName}
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <div className="rounded-2xl bg-white border border-rose-200 p-3.5 space-y-2">
-                        <div className="text-[11px] font-extrabold uppercase text-rose-700">
-                          Before · {pair.before.hazard_type}
-                        </div>
-                        {beforeMedia &&
-                          (isVideoUrl(beforeMedia) ? (
-                            <video
-                              src={beforeMedia}
-                              controls
-                              className="w-full h-36 rounded-xl object-cover"
-                            />
-                          ) : (
-                            <img
-                              src={beforeMedia}
-                              alt="Before"
-                              className="w-full h-36 rounded-xl object-cover"
-                            />
-                          ))}
-                        <p className="text-xs text-slate-700">
-                          {pair.before.description || 'Earlier recorded road status.'}
-                        </p>
-                        <p className="text-[11px] text-slate-400">
-                          {pair.before.created_at
-                            ? new Date(pair.before.created_at).toLocaleString()
-                            : ''}
-                        </p>
-                      </div>
-
-                      <div className="rounded-2xl bg-white border border-emerald-200 p-3.5 space-y-2">
-                        <div className="text-[11px] font-extrabold uppercase text-emerald-700">
-                          After · {pair.after.hazard_type}
-                        </div>
-                        {afterMedia &&
-                          (isVideoUrl(afterMedia) ? (
-                            <video
-                              src={afterMedia}
-                              controls
-                              className="w-full h-36 rounded-xl object-cover"
-                            />
-                          ) : (
-                            <img
-                              src={afterMedia}
-                              alt="After"
-                              className="w-full h-36 rounded-xl object-cover"
-                            />
-                          ))}
-                        <p className="text-xs text-slate-700">
-                          {pair.after.description || 'Latest recorded road status.'}
-                        </p>
-                        <p className="text-[11px] text-slate-400">
-                          {pair.after.created_at
-                            ? new Date(pair.after.created_at).toLocaleString()
-                            : ''}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </section>
-        )}
 
         <section className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/80 shadow-xs space-y-4">
           <h2 className="text-lg font-extrabold text-slate-900">
