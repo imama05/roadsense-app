@@ -1,23 +1,49 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
-import { CONDITION_META, DHAKA_ROADS } from '@/lib/roadData';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  CONDITION_META,
+  DHAKA_ROADS,
+  FULL_DHAKA_CENTER,
+  NUB_KAWLA_CENTER,
+} from '@/lib/roadData';
 
-const NUB_KAWLA_CENTER = [23.8548, 90.4152];
-const DHAKA_CENTER = [23.8103, 90.4125];
-
-const PIN_COLORS = {
-  good: '#10b981',
-  waterlogged: '#eab308',
-  damaged: '#ef4444',
-  traffic: '#8b5cf6',
-  construction: '#f97316',
+const CONDITION_EMOJI = {
+  good: '🟢',
+  waterlogged: '🟡',
+  damaged: '🔴',
+  traffic: '🟣',
+  construction: '🟠',
 };
+
+function getRoadCenter(road) {
+  if (Array.isArray(road.pin) && road.pin.length === 2) {
+    return road.pin;
+  }
+  if (Array.isArray(road.coords) && road.coords.length > 0) {
+    if (Array.isArray(road.coords[0])) {
+      const mid = Math.floor(road.coords.length / 2);
+      return road.coords[mid];
+    }
+    if (road.coords.length === 2 && typeof road.coords[0] === 'number') {
+      return road.coords;
+    }
+  }
+  return NUB_KAWLA_CENTER;
+}
+
+function getRoadPolyline(road) {
+  if (!Array.isArray(road.coords) || road.coords.length === 0) return null;
+  if (Array.isArray(road.coords[0])) {
+    return road.coords;
+  }
+  return null;
+}
 
 export default function LiveMapPage() {
   const mapContainerRef = useRef(null);
   const mapInstanceRef = useRef(null);
-  const markersLayerRef = useRef(null);
+  const overlaysLayerRef = useRef(null);
 
   const [selectedFilter, setSelectedFilter] = useState('all');
   const [selectedRoadId, setSelectedRoadId] = useState(DHAKA_ROADS[0].id);
@@ -37,26 +63,55 @@ export default function LiveMapPage() {
     }
   }, []);
 
-  const filteredRoads = DHAKA_ROADS.filter((road) => {
-    const matchesCondition =
-      selectedFilter === 'all' || road.condition === selectedFilter;
-    const q = searchQuery.trim().toLowerCase();
-    const matchesSearch =
-      !q ||
-      road.name.toLowerCase().includes(q) ||
-      (road.area && road.area.toLowerCase().includes(q)) ||
-      (road.landmark && road.landmark.toLowerCase().includes(q));
-    return matchesCondition && matchesSearch;
-  });
+  const trimmedQuery = searchQuery.trim().toLowerCase();
 
-  const activeRoad =
-    filteredRoads.find((r) => r.id === selectedRoadId) ||
-    filteredRoads[0] ||
-    DHAKA_ROADS[0];
+  // Which roads match the active condition filter (for highlighting)
+  const conditionMatchedIds = useMemo(() => {
+    const ids = new Set();
+    DHAKA_ROADS.forEach((road) => {
+      const matchesCond =
+        selectedFilter === 'all' || road.condition === selectedFilter;
+      const matchesSearch =
+        !trimmedQuery ||
+        road.name.toLowerCase().includes(trimmedQuery) ||
+        (road.area && road.area.toLowerCase().includes(trimmedQuery));
+      if (matchesCond && matchesSearch) {
+        ids.add(road.id);
+      }
+    });
+    return ids;
+  }, [selectedFilter, trimmedQuery]);
+
+  // Roads that match search (used for zooming to searched area like Ashkona)
+  const searchMatchedRoads = useMemo(() => {
+    if (!trimmedQuery) return [];
+    return DHAKA_ROADS.filter(
+      (road) =>
+        road.name.toLowerCase().includes(trimmedQuery) ||
+        (road.area && road.area.toLowerCase().includes(trimmedQuery))
+    );
+  }, [trimmedQuery]);
+
+  const activeRoad = useMemo(() => {
+    if (searchMatchedRoads.length > 0) {
+      const currentInSearch = searchMatchedRoads.find(
+        (r) => r.id === selectedRoadId
+      );
+      return currentInSearch || searchMatchedRoads[0];
+    }
+    const foundSelected = DHAKA_ROADS.find((r) => r.id === selectedRoadId);
+    if (foundSelected && conditionMatchedIds.has(foundSelected.id)) {
+      return foundSelected;
+    }
+    const firstMatched = DHAKA_ROADS.find((r) => conditionMatchedIds.has(r.id));
+    return firstMatched || foundSelected || DHAKA_ROADS[0];
+  }, [selectedRoadId, conditionMatchedIds, searchMatchedRoads]);
 
   const activeMeta =
     CONDITION_META[activeRoad.condition] || CONDITION_META.good;
+  const activeEmoji = CONDITION_EMOJI[activeRoad.condition] || '🟢';
 
+  // Initialize Leaflet
   useEffect(() => {
     let cancelled = false;
 
@@ -109,7 +164,7 @@ export default function LiveMapPage() {
             maxZoom: 19,
           }).addTo(map);
 
-          markersLayerRef.current = window.L.layerGroup().addTo(map);
+          overlaysLayerRef.current = window.L.layerGroup().addTo(map);
           mapInstanceRef.current = map;
         }
 
@@ -126,54 +181,143 @@ export default function LiveMapPage() {
     };
   }, []);
 
+  // Draw polylines & pins with condition highlighting
   useEffect(() => {
     const map = mapInstanceRef.current;
-    const layerGroup = markersLayerRef.current;
+    const layerGroup = overlaysLayerRef.current;
     if (!map || !layerGroup || !window.L) return;
 
     layerGroup.clearLayers();
 
-    filteredRoads.forEach((road) => {
-      if (!Array.isArray(road.coords) || road.coords.length !== 2) return;
-      const color = PIN_COLORS[road.condition] || '#10b981';
+    const isConditionFilterActive = selectedFilter !== 'all';
+
+    DHAKA_ROADS.forEach((road) => {
       const meta = CONDITION_META[road.condition] || CONDITION_META.good;
+      const emoji = CONDITION_EMOJI[road.condition] || '🟢';
+      const baseColor = meta.color || '#16a34a';
+
+      const isMatched = conditionMatchedIds.has(road.id);
       const isSelected = road.id === activeRoad.id;
 
-      const marker = window.L.circleMarker(road.coords, {
-        radius: isSelected ? 12 : 9,
-        fillColor: color,
+      // When a condition filter (like "Good") is active:
+      // matched roads glow bright & thick; non-matched roads are dimmed.
+      const lineOpacity = isConditionFilterActive
+        ? isMatched
+          ? 0.96
+          : 0.2
+        : isMatched
+          ? 0.88
+          : 0.25;
+
+      const lineWeight = isSelected
+        ? 8
+        : isConditionFilterActive && isMatched
+          ? 7
+          : 5;
+
+      const markerOpacity = isConditionFilterActive
+        ? isMatched
+          ? 0.96
+          : 0.25
+        : isMatched
+          ? 0.92
+          : 0.3;
+
+      const popupHtml = `
+        <div style="min-width:180px;font-family:sans-serif;">
+          <div style="font-weight:800;font-size:13px;color:#0f172a;">${emoji} ${road.name}</div>
+          <div style="font-size:11px;color:#475569;margin-top:2px;">${road.area || ''}</div>
+          <div style="margin-top:6px;font-size:11px;font-weight:700;color:${baseColor};">
+            Status: ${meta.label}
+          </div>
+          <div style="font-size:11px;color:#64748b;margin-top:2px;">
+            ${road.freshness || ''}
+          </div>
+        </div>
+      `;
+
+      const polylineCoords = getRoadPolyline(road);
+      if (polylineCoords) {
+        const line = window.L.polyline(polylineCoords, {
+          color: baseColor,
+          weight: lineWeight,
+          opacity: lineOpacity,
+          lineCap: 'round',
+          lineJoin: 'round',
+        });
+        line.bindPopup(popupHtml);
+        line.on('click', () => {
+          setSelectedRoadId(road.id);
+        });
+        line.addTo(layerGroup);
+      }
+
+      const centerPoint = getRoadCenter(road);
+      const marker = window.L.circleMarker(centerPoint, {
+        radius: isSelected ? 12 : isConditionFilterActive && isMatched ? 10 : 8,
+        fillColor: baseColor,
         color: '#ffffff',
         weight: isSelected ? 3 : 2,
-        opacity: 1,
-        fillOpacity: 0.92,
+        opacity: markerOpacity,
+        fillOpacity: markerOpacity,
       });
 
-      marker.bindPopup(
-        `<strong>${road.name}</strong><br/>Status: <b>${meta.label}</b><br/>Area: ${road.area || 'Unknown'}`
-      );
-
+      marker.bindPopup(popupHtml);
       marker.on('click', () => {
         setSelectedRoadId(road.id);
       });
-
       marker.addTo(layerGroup);
     });
+  }, [conditionMatchedIds, activeRoad, selectedFilter]);
 
-    if (Array.isArray(activeRoad.coords) && activeRoad.coords.length === 2) {
-      map.panTo(activeRoad.coords, { animate: true });
+  // Zoom to searched area (e.g., "Ashkona") or selected road
+  useEffect(() => {
+    const map = mapInstanceRef.current;
+    if (!map) return;
+
+    if (trimmedQuery && searchMatchedRoads.length > 0) {
+      const points = searchMatchedRoads.map((r) => getRoadCenter(r));
+      if (points.length === 1) {
+        map.setView(points[0], 16, { animate: true });
+      } else if (window.L) {
+        const bounds = window.L.latLngBounds(points);
+        map.fitBounds(bounds, { padding: [45, 45], maxZoom: 16, animate: true });
+      }
+      return;
     }
-  }, [filteredRoads, activeRoad]);
+
+    if (activeRoad) {
+      const pt = getRoadCenter(activeRoad);
+      map.panTo(pt, { animate: true });
+    }
+  }, [trimmedQuery, searchMatchedRoads, activeRoad]);
 
   const handleFocusArea = (mode) => {
     setFocusArea(mode);
+    setSearchQuery('');
     const map = mapInstanceRef.current;
     if (!map) return;
     if (mode === 'nub') {
       map.setView(NUB_KAWLA_CENTER, 15, { animate: true });
     } else {
-      map.setView(DHAKA_CENTER, 12, { animate: true });
+      map.setView(FULL_DHAKA_CENTER, 12, { animate: true });
     }
   };
+
+  const handleSearchSubmit = (e) => {
+    e.preventDefault();
+    const map = mapInstanceRef.current;
+    if (!map || searchMatchedRoads.length === 0) return;
+
+    const firstMatch = searchMatchedRoads[0];
+    setSelectedRoadId(firstMatch.id);
+    const pt = getRoadCenter(firstMatch);
+    map.setView(pt, 16, { animate: true });
+  };
+
+  const matchedRoadsList = DHAKA_ROADS.filter((r) =>
+    conditionMatchedIds.has(r.id)
+  );
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-[#FFF8F2] via-[#F7F5FF] to-[#F1FBF7] text-slate-900">
@@ -195,7 +339,7 @@ export default function LiveMapPage() {
                 type="button"
                 onClick={() => handleFocusArea('nub')}
                 className={`px-3.5 py-2 rounded-xl text-xs font-extrabold border transition cursor-pointer ${
-                  focusArea === 'nub'
+                  focusArea === 'nub' && !trimmedQuery
                     ? 'bg-indigo-600 text-white border-indigo-600'
                     : 'bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100'
                 }`}
@@ -206,7 +350,7 @@ export default function LiveMapPage() {
                 type="button"
                 onClick={() => handleFocusArea('dhaka')}
                 className={`px-3.5 py-2 rounded-xl text-xs font-extrabold border transition cursor-pointer ${
-                  focusArea === 'dhaka'
+                  focusArea === 'dhaka' && !trimmedQuery
                     ? 'bg-slate-900 text-white border-slate-900'
                     : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
                 }`}
@@ -227,6 +371,7 @@ export default function LiveMapPage() {
           </div>
 
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pt-1">
+            {/* Condition Filters */}
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
@@ -240,36 +385,83 @@ export default function LiveMapPage() {
                 All Roads ({DHAKA_ROADS.length})
               </button>
 
-              {Object.entries(CONDITION_META).map(([key, item]) => (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => setSelectedFilter(key)}
-                  className={`px-3.5 py-1.5 rounded-full text-xs font-extrabold border transition cursor-pointer ${
-                    selectedFilter === key
-                      ? 'bg-indigo-600 text-white border-indigo-600'
-                      : `${item.pillBg} hover:opacity-90`
-                  }`}
-                >
-                  {item.emoji} {item.label}
-                </button>
-              ))}
+              {Object.entries(CONDITION_META).map(([key, item]) => {
+                const emoji = CONDITION_EMOJI[key] || '📍';
+                const isActive = selectedFilter === key;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setSelectedFilter(key)}
+                    className={`px-3.5 py-1.5 rounded-full text-xs font-extrabold border transition cursor-pointer ${
+                      isActive
+                        ? 'text-white border-transparent shadow-xs scale-[1.02]'
+                        : `${item.pillBg} hover:opacity-90`
+                    }`}
+                    style={isActive ? { backgroundColor: item.color } : undefined}
+                  >
+                    {emoji} {item.label}
+                  </button>
+                );
+              })}
             </div>
 
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Filter road, Kawla, Ashkona..."
-              className="w-full md:w-64 px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-400"
-            />
+            {/* Search Input (Zooms to searched location like Ashkona) */}
+            <form onSubmit={handleSearchSubmit} className="flex items-center gap-2">
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search Ashkona, Kawla..."
+                className="w-full md:w-64 px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-400"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchQuery('');
+                    if (mapInstanceRef.current) {
+                      mapInstanceRef.current.setView(NUB_KAWLA_CENTER, 15, {
+                        animate: true,
+                      });
+                    }
+                  }}
+                  className="px-2.5 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 cursor-pointer"
+                >
+                  Clear
+                </button>
+              )}
+            </form>
           </div>
+
+          {/* Active Highlight / Zoom Status Banner */}
+          {(selectedFilter !== 'all' || trimmedQuery) && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-indigo-50/80 border border-indigo-100 px-4 py-2.5 text-xs">
+              <div className="font-bold text-indigo-950">
+                {trimmedQuery && searchMatchedRoads.length > 0 && (
+                  <span>
+                    🔍 Zoomed into <strong>&ldquo;{searchQuery.trim()}&rdquo;</strong> ({searchMatchedRoads.length} matching road{searchMatchedRoads.length > 1 ? 's' : ''}) ·{' '}
+                  </span>
+                )}
+                {trimmedQuery && searchMatchedRoads.length === 0 && (
+                  <span className="text-rose-700">
+                    No road found for &ldquo;{searchQuery.trim()}&rdquo; — try Ashkona or Kawla. ·{' '}
+                  </span>
+                )}
+                {selectedFilter !== 'all' && (
+                  <span>
+                    Highlighting <strong>{CONDITION_META[selectedFilter]?.label}</strong> roads ({matchedRoadsList.length} highlighted; others dimmed)
+                  </span>
+                )}
+              </div>
+            </div>
+          )}
         </section>
 
         {/* Map + Selected Road Details */}
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           <div className="lg:col-span-7 bg-white/95 rounded-3xl p-4 border border-slate-200/80 shadow-xs space-y-3">
-            <div className="relative h-[420px] w-full rounded-2xl overflow-hidden border border-slate-200 bg-sky-50">
+            <div className="relative h-[430px] w-full rounded-2xl overflow-hidden border border-slate-200 bg-sky-50">
               <div ref={mapContainerRef} className="h-full w-full z-0" />
 
               {mapStatus !== 'ready' && (
@@ -279,14 +471,16 @@ export default function LiveMapPage() {
                       Dhaka Street Corridor Grid (NUB Kawla & Ashkona)
                     </span>
                     <span className="text-xs font-bold text-slate-500">
-                      Click any road pin below
+                      Click any road below
                     </span>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 my-auto">
-                    {filteredRoads.map((road) => {
+                    {DHAKA_ROADS.map((road) => {
                       const meta =
                         CONDITION_META[road.condition] || CONDITION_META.good;
+                      const emoji = CONDITION_EMOJI[road.condition] || '🟢';
+                      const isMatched = conditionMatchedIds.has(road.id);
                       const isSelected = road.id === activeRoad.id;
                       return (
                         <button
@@ -296,12 +490,14 @@ export default function LiveMapPage() {
                           className={`text-left p-3 rounded-2xl border transition cursor-pointer ${
                             isSelected
                               ? 'bg-white border-indigo-500 shadow-sm ring-2 ring-indigo-200'
-                              : 'bg-white/80 border-slate-200 hover:bg-white'
+                              : isMatched
+                                ? 'bg-white/90 border-slate-200 hover:bg-white'
+                                : 'bg-white/40 border-slate-200/60 opacity-45'
                           }`}
                         >
                           <div className="flex items-center justify-between gap-2">
                             <span className="text-xs font-extrabold text-slate-900 line-clamp-1">
-                              {meta.emoji} {road.name}
+                              {emoji} {road.name}
                             </span>
                           </div>
                           <p className="text-[11px] text-slate-500 mt-0.5">
@@ -317,22 +513,31 @@ export default function LiveMapPage() {
 
             {/* Quick road selector strip */}
             <div className="flex flex-wrap gap-2 pt-1">
-              {filteredRoads.map((road) => {
-                const meta =
-                  CONDITION_META[road.condition] || CONDITION_META.good;
+              {DHAKA_ROADS.map((road) => {
+                const emoji = CONDITION_EMOJI[road.condition] || '🟢';
+                const isMatched = conditionMatchedIds.has(road.id);
                 const active = road.id === activeRoad.id;
                 return (
                   <button
                     key={road.id}
                     type="button"
-                    onClick={() => setSelectedRoadId(road.id)}
+                    onClick={() => {
+                      setSelectedRoadId(road.id);
+                      if (mapInstanceRef.current) {
+                        mapInstanceRef.current.setView(getRoadCenter(road), 16, {
+                          animate: true,
+                        });
+                      }
+                    }}
                     className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
                       active
                         ? 'bg-slate-900 text-white border-slate-900'
-                        : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                        : isMatched
+                          ? 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                          : 'bg-slate-50/60 text-slate-400 border-slate-100 opacity-50'
                     }`}
                   >
-                    {meta.emoji} {road.name}
+                    {emoji} {road.name}
                   </button>
                 );
               })}
@@ -350,13 +555,16 @@ export default function LiveMapPage() {
                   {activeRoad.name || 'Unknown'}
                 </h2>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  {activeRoad.area || 'Unknown'}
+                  {activeRoad.area || 'Unknown'} ·{' '}
+                  <span className="font-semibold text-emerald-700">
+                    {activeRoad.freshness || ''}
+                  </span>
                 </p>
               </div>
               <span
                 className={`px-3 py-1 rounded-full text-xs font-extrabold border shrink-0 ${activeMeta.pillBg}`}
               >
-                {activeMeta.emoji} {activeMeta.label || 'Unknown'}
+                {activeEmoji} {activeMeta.label || 'Unknown'}
               </span>
             </div>
 
@@ -410,23 +618,34 @@ export default function LiveMapPage() {
                 <div className="p-3 rounded-2xl bg-emerald-50/70 border border-emerald-100">
                   <span className="font-extrabold text-emerald-900">🚶 Walking: </span>
                   <span className="text-slate-700">
-                    {activeRoad.modeAdvice?.walk || 'Unknown'}
+                    {activeRoad.accessibility?.walking || 'Unknown'}
                   </span>
                 </div>
                 <div className="p-3 rounded-2xl bg-amber-50/70 border border-amber-100">
                   <span className="font-extrabold text-amber-900">🛺 Rickshaw: </span>
                   <span className="text-slate-700">
-                    {activeRoad.modeAdvice?.rickshaw || 'Unknown'}
+                    {activeRoad.accessibility?.rickshaw || 'Unknown'}
                   </span>
                 </div>
                 <div className="p-3 rounded-2xl bg-indigo-50/70 border border-indigo-100">
                   <span className="font-extrabold text-indigo-900">🚗 Car / CNG: </span>
                   <span className="text-slate-700">
-                    {activeRoad.modeAdvice?.car || 'Unknown'}
+                    {activeRoad.accessibility?.car || 'Unknown'}
                   </span>
                 </div>
               </div>
             </div>
+
+            {activeRoad.alternativeRoute && (
+              <div className="p-3.5 rounded-2xl bg-violet-50/70 border border-violet-100 text-xs">
+                <span className="font-extrabold text-violet-950">
+                  🔀 Better Alternative:{' '}
+                </span>
+                <span className="text-slate-700">
+                  {activeRoad.alternativeRoute}
+                </span>
+              </div>
+            )}
           </div>
         </section>
       </main>
