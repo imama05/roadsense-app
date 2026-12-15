@@ -6,13 +6,13 @@ const TEAM_MEMBERS = [
   {
     name: 'Madiha Haider Imama',
     role: 'Team Lead & Full-Stack System Architect',
-    photo: '/team/madiha.jpg',
+    photo: '/madiha.jpg',
     bio: 'CSE undergraduate at Northern University Bangladesh. Leads RoadSense system architecture, live Dhaka geospatial mapping, road history verification logic, and smart mobility workflows.',
   },
   {
     name: 'Umme Habiba',
     role: 'UI/UX Designer & Field Research Lead',
-    photo: '/team/habiba.jpg',
+    photo: '/habiba.jpg',
     bio: 'CSE undergraduate at Northern University Bangladesh. Focuses on commuter-friendly interface design, Kawla & Ashkona field condition validation, and community reporting usability.',
   },
 ];
