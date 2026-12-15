@@ -19,10 +19,20 @@ function getReportMedia(report) {
   return [];
 }
 
+function getRoadLabel(report) {
+  return (
+    report?.roads?.name ||
+    report?.road_name ||
+    report?.description ||
+    'Road Update'
+  );
+}
+
 export default function RoadHistoryPage() {
   const [roads, setRoads] = useState([]);
   const [reports, setReports] = useState([]);
   const [selectedRoadId, setSelectedRoadId] = useState('all');
+  const [customRoadQuery, setCustomRoadQuery] = useState('');
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -40,24 +50,41 @@ export default function RoadHistoryPage() {
   }, []);
 
   const filteredReports = useMemo(() => {
-    const base =
-      selectedRoadId === 'all'
-        ? reports
-        : reports.filter((r) => String(r.road_id) === String(selectedRoadId));
+    const query = customRoadQuery.trim().toLowerCase();
+
+    const base = reports.filter((r) => {
+      const matchesDropdown =
+        selectedRoadId === 'all' || String(r.road_id) === String(selectedRoadId);
+
+      if (!matchesDropdown) return false;
+      if (!query) return true;
+
+      const roadName = (r.roads?.name || '').toLowerCase();
+      const roadArea = (r.roads?.area || '').toLowerCase();
+      const roadCode = (r.roads?.road_code || '').toLowerCase();
+      const desc = (r.description || '').toLowerCase();
+      const hazard = (r.hazard_type || '').toLowerCase();
+
+      return (
+        roadName.includes(query) ||
+        roadArea.includes(query) ||
+        roadCode.includes(query) ||
+        desc.includes(query) ||
+        hazard.includes(query)
+      );
+    });
 
     return [...base].sort(
       (a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0)
     );
-  }, [reports, selectedRoadId]);
+  }, [reports, selectedRoadId, customRoadQuery]);
 
+  // Auto Before/After: latest update is AFTER, previous update is BEFORE
   const beforeAfterList = useMemo(() => {
     const groups = new Map();
 
-    const sortedAsc = [...filteredReports].sort(
-      (a, b) => new Date(a.created_at || 0) - new Date(b.created_at || 0)
-    );
-
-    for (const item of sortedAsc) {
+    // filteredReports is already sorted newest first (desc)
+    for (const item of filteredReports) {
       const key = item.road_id || item.roads?.name || 'general';
       if (!groups.has(key)) groups.set(key, []);
       groups.get(key).push(item);
@@ -67,49 +94,55 @@ export default function RoadHistoryPage() {
     for (const [, list] of groups.entries()) {
       if (list.length < 2) continue;
 
-      const earliest = list[0];
-      const latest = list[list.length - 1];
-      const beforeMedia = getReportMedia(earliest);
-      const afterMedia = getReportMedia(latest);
+      const latestAfter = list[0];
+      const previousBefore = list[1];
 
-      const hasStatusChange = earliest.hazard_type !== latest.hazard_type;
-      const hasEnoughData = list.length >= 2 && (hasStatusChange || list.length >= 3);
-
-      if (hasEnoughData) {
-        comparisons.push({
-          roadName: latest.roads?.name || earliest.roads?.name || 'Road Corridor',
-          before: earliest,
-          after: latest,
-          beforeMedia,
-          afterMedia,
-        });
-      }
+      comparisons.push({
+        roadName:
+          latestAfter.roads?.name ||
+          previousBefore.roads?.name ||
+          customRoadQuery.trim() ||
+          'Road Corridor',
+        before: previousBefore,
+        after: latestAfter,
+        beforeMedia: getReportMedia(previousBefore),
+        afterMedia: getReportMedia(latestAfter),
+      });
     }
 
     return comparisons;
-  }, [filteredReports]);
+  }, [filteredReports, customRoadQuery]);
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
       <main className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
-        <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/80 shadow-xs flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <span className="text-xs font-extrabold uppercase tracking-wider text-indigo-600">
-              Historical Timeline & Evidence
-            </span>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1">
-              Road History & Before / After
-            </h1>
-            <p className="text-sm text-slate-600 mt-1">
-              যথেষ্ট রিপোর্ট ও ছবি/ভিডিও থাকলে প্রতিটি রাস্তার Before ও After তুলনা এখানে দেখাবে।
-            </p>
+        <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/80 shadow-xs space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <span className="text-xs font-extrabold uppercase tracking-wider text-indigo-600">
+                Historical Timeline & Evidence
+              </span>
+              <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1">
+                Road History & Before / After
+              </h1>
+              <p className="text-sm text-slate-600 mt-1">
+                রিসেন্ট আপডেট থাকবে After-এ এবং তার আগের আপডেট থাকবে Before-এ। যেকোনো রোড সিলেক্ট বা কাস্টম নাম লিখে ফিল্টার করুন।
+              </p>
+            </div>
+
+            <Link
+              href="/report"
+              className="px-4 py-2 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white transition"
+            >
+              + New Report
+            </Link>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <select
               value={selectedRoadId}
               onChange={(e) => setSelectedRoadId(e.target.value)}
-              className="rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-bold text-slate-800"
+              className="rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs font-bold text-slate-800"
             >
               <option value="all">All Roads</option>
               {roads.map((r, idx) => (
@@ -120,12 +153,13 @@ export default function RoadHistoryPage() {
               ))}
             </select>
 
-            <Link
-              href="/report"
-              className="px-4 py-2 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white transition"
-            >
-              + New Report
-            </Link>
+            <input
+              type="text"
+              value={customRoadQuery}
+              onChange={(e) => setCustomRoadQuery(e.target.value)}
+              placeholder="কাস্টম রোড বা এলাকার নাম লিখুন..."
+              className="sm:col-span-2 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs font-medium text-slate-900"
+            />
           </div>
         </div>
 
@@ -137,7 +171,11 @@ export default function RoadHistoryPage() {
           {loading ? (
             <p className="text-sm text-slate-500">Loading road history...</p>
           ) : filteredReports.length === 0 ? (
-            <p className="text-sm text-slate-500">No history records found for this filter.</p>
+            <p className="text-sm text-slate-500">
+              {customRoadQuery.trim()
+                ? `"${customRoadQuery.trim()}" এর জন্য কোনো রিপোর্ট পাওয়া যায়নি।`
+                : 'No history records found.'}
+            </p>
           ) : (
             <div className="space-y-3">
               {filteredReports.map((rep, idx) => (
@@ -156,7 +194,7 @@ export default function RoadHistoryPage() {
                       · <span className="uppercase text-indigo-600">{rep.hazard_type}</span>
                     </div>
                     <div className="text-sm font-extrabold text-slate-900">
-                      {rep.roads?.name || 'Road Corridor'}
+                      {getRoadLabel(rep)}
                     </div>
                     {rep.description && (
                       <p className="text-xs text-slate-600">{rep.description}</p>
@@ -180,7 +218,7 @@ export default function RoadHistoryPage() {
 
           {beforeAfterList.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500">
-              একই রাস্তার জন্য পর্যাপ্ত Before ও After রিপোর্ট জমা পড়লে তুলনা কার্ড এখানে দেখাবে।
+              একই রোডের অন্তত দুটি আপডেট থাকলে রিসেন্টটা After আর আগেরটা Before হিসেবে এখানে দেখাবে।
             </div>
           ) : (
             <div className="space-y-5">
@@ -196,12 +234,12 @@ export default function RoadHistoryPage() {
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="rounded-2xl bg-white border border-rose-200 p-4 space-y-2.5">
                       <div className="text-xs font-extrabold uppercase text-rose-700">
-                        Before · {pair.before.hazard_type}
+                        Before (Previous) · {pair.before.hazard_type}
                       </div>
 
                       {pair.beforeMedia.length > 0 && (
                         <div className="grid grid-cols-2 gap-2">
-                          {pair.beforeMedia.slice(0, 2).map((url, mIdx) =>
+                          {pair.beforeMedia.map((url, mIdx) =>
                             isVideoUrl(url) ? (
                               <video
                                 key={mIdx}
@@ -233,12 +271,12 @@ export default function RoadHistoryPage() {
 
                     <div className="rounded-2xl bg-white border border-emerald-200 p-4 space-y-2.5">
                       <div className="text-xs font-extrabold uppercase text-emerald-700">
-                        After · {pair.after.hazard_type}
+                        After (Recent) · {pair.after.hazard_type}
                       </div>
 
                       {pair.afterMedia.length > 0 && (
                         <div className="grid grid-cols-2 gap-2">
-                          {pair.afterMedia.slice(0, 2).map((url, mIdx) =>
+                          {pair.afterMedia.map((url, mIdx) =>
                             isVideoUrl(url) ? (
                               <video
                                 key={mIdx}
