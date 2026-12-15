@@ -1,7 +1,6 @@
 'use client';
 
 import { useState } from 'react';
-import Navbar from '@/components/Navbar';
 
 const SCENES = [
   {
@@ -99,8 +98,6 @@ export default function WeatherPage() {
           animation: rainFall 1.1s linear infinite;
         }
       `}</style>
-
-      <Navbar />
 
       <main className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
         <div
